@@ -29,7 +29,8 @@ export default function Home() {
  useEffect(()=>{refreshPairs();},[refreshPairs]);
  const filtered=useMemo(()=>pairs.filter(p=>p.symbol.toLowerCase().includes(query.toLowerCase())),[pairs,query]);
  const visible=filtered.slice((page-1)*pageSize,page*pageSize);
- async function loadQuote(){setQuoteLoading(true);setQuoteError("");setQuote(null);try{const r=await fetch("/api/quote?symbol="+encodeURIComponent(selected),{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.detail||"Quote request failed.");setQuote(d);}catch(e){setQuoteError(e instanceof Error?e.message:"Live quote unavailable.");}finally{setQuoteLoading(false);}}\n async function loadCandles(){
+ async function loadQuote(){setQuoteLoading(true);setQuoteError("");setQuote(null);try{const r=await fetch("/api/quote?symbol="+encodeURIComponent(selected),{cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.detail||"Quote request failed.");setQuote(d);}catch(e){setQuoteError(e instanceof Error?e.message:"Live quote unavailable.");}finally{setQuoteLoading(false);}}
+ async function loadCandles(){
    
    setCandleLoading(true);setCandleError("");setCandles([]);
    try{const res=await fetch("/api/candles?symbol="+encodeURIComponent(selected)+"&interval="+encodeURIComponent(timeframe)+"&outputsize=250",{cache:"no-store"});const d=await res.json();if(!res.ok)throw new Error(d.detail||"Candle request failed.");setCandles(d.values||[]);if(!d.values?.length)throw new Error("Provider returned no candle values.");}
