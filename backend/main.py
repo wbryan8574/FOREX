@@ -56,3 +56,45 @@ def analyze(req: AnalysisRequest):
     scan = complete(api, LIGHTNING, "You are the fast FX technical triage model. Use only supplied evidence. Never invent prices, indicators, events or probabilities. Return JSON with preliminary_bias (BUY/SELL/NO TRADE), technical_alignment, missing_evidence, conflicts and reasons. Use NO TRADE when evidence is insufficient. This is not a final signal.", evidence)
     review = complete(api, SUPER_VL, "You are the independent senior FX reviewer. Review the supplied evidence and scanner assessment. Return valid JSON with bias (BUY/SELL/NO TRADE), grade (A+/A/B/C/NO SETUP), confidence (0-100, not calibrated probability), rationale, risks (array), entry_zone, stop_loss, take_profit and risk_reward. Use NO TRADE when a high-impact event is within 60 minutes, timestamps or source are unclear, timeframes conflict or risk levels are unjustified. Never imply certainty.", {"evidence":evidence,"lightning_assessment":scan})
     return {"symbol":req.symbol,"scanner_model":LIGHTNING,"reviewer_model":SUPER_VL,"scanner_assessment":scan,"review":review,"data_source":req.data_source,"as_of":req.as_of,"disclaimer":"Decision support only. No guaranteed outcome. Verify all levels."}
+
+
+# Twelve Data reference catalog: returns all Forex pairs available to the configured account.
+import httpx
+
+TWELVE_DATA_URL = "https://api.twelvedata.com"
+
+@app.get("/api/pairs")
+def list_forex_pairs():
+    key = os.getenv("TWELVE_DATA_API_KEY")
+    if not key:
+        raise HTTPException(status_code=503, detail="TWELVE_DATA_API_KEY is not configured; full pair discovery is unavailable.")
+    try:
+        response = httpx.get(f"{TWELVE_DATA_URL}/forex_pairs", params={"apikey": key, "format": "JSON"}, timeout=25.0)
+        response.raise_for_status()
+        payload = response.json()
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Forex pair provider request failed: {exc}") from exc
+    if isinstance(payload, dict) and payload.get("status") == "error":
+        raise HTTPException(status_code=502, detail=payload.get("message", "Forex pair provider returned an error."))
+    data = payload.get("data", []) if isinstance(payload, dict) else []
+    pairs = [{"symbol": item.get("symbol"), "group": item.get("currency_group"), "base": item.get("currency_base"), "quote": item.get("currency_quote")} for item in data if item.get("symbol")]
+    return {"provider": "Twelve Data", "count": len(pairs), "as_of": payload.get("meta", {}).get("last_updated") if isinstance(payload, dict) else None, "pairs": pairs}
+
+@app.get("/api/candles")
+def get_candles(symbol: str, interval: str = "1h", outputsize: int = 250):
+    key = os.getenv("TWELVE_DATA_API_KEY")
+    if not key:
+        raise HTTPException(status_code=503, detail="TWELVE_DATA_API_KEY is not configured.")
+    if interval not in {"15min", "1h", "4h", "1day"}:
+        raise HTTPException(status_code=400, detail="Supported intervals: 15min, 1h, 4h, 1day.")
+    outputsize = max(50, min(outputsize, 5000))
+    try:
+        response = httpx.get(f"{TWELVE_DATA_URL}/time_series", params={"symbol": symbol, "interval": interval, "outputsize": outputsize, "apikey": key, "format": "JSON"}, timeout=30.0)
+        response.raise_for_status()
+        payload = response.json()
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Market data request failed: {exc}") from exc
+    if payload.get("status") == "error":
+        raise HTTPException(status_code=502, detail=payload.get("message", "Market data provider returned an error."))
+    values = payload.get("values", [])
+    return {"symbol": symbol, "interval": interval, "provider": "Twelve Data", "meta": payload.get("meta", {}), "values": values, "as_of": values[0].get("datetime") if values else None}
