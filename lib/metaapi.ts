@@ -13,7 +13,7 @@ export type Mt5Position = {
   profit?: number;
   swap?: number;
   commission?: number;
-  unrealizedProfit?: number;
+  unrealizedProfit: number;
 };
 
 function secureEqual(a: string, b: string) {
