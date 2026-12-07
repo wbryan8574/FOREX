@@ -21,8 +21,7 @@ function indicators(input:Candle[]){
  const recentHigh=high.slice(-50),recentLow=low.slice(-50);
  return {latest_close:close.at(-1),ema50:ema(close,50),ema200:ema(close,200),rsi14:rsi,macd:ema12-ema26,macd_signal:ema(macdSeries,9),atr14:atr,support:Math.min(...recentLow),resistance:Math.max(...recentHigh),candle_count:rows.length,last_candle_time:rows.at(-1)?.datetime};
 }
-async function askNvidia(model:string,system:string,payload:any){
- const key=process.env.NVIDIA_API_KEY;
+async function askNvidia(model:string,system:string,payload:any,key:string){
  const response=await fetch((process.env.NVIDIA_BASE_URL||"https://integrate.api.nvidia.com/v1")+"/chat/completions",{
   method:"POST",headers:{"Authorization":"Bearer "+key,"Content-Type":"application/json"},
   body:JSON.stringify({model,messages:[{role:"system",content:system},{role:"user",content:JSON.stringify(payload)}],temperature:0.15,max_tokens:1800,stream:false})
@@ -40,8 +39,8 @@ export async function POST(request:NextRequest){
   if(body.data_source!=="Twelve Data")return NextResponse.json({detail:"Analysis accepts verified Twelve Data candles only."},{status:422});
   const metrics=indicators(body.candles);
   const evidence={symbol:body.symbol,timeframe:body.timeframe||"unspecified",source:"Twelve Data",as_of:metrics.last_candle_time,indicators:metrics,risk_percent:Math.min(2,Math.max(.1,Number(body.risk_percent)||1)),calendar_status:"unavailable"};
-  const lightning=await askNvidia(process.env.LIGHTNING_MODEL||"nvidia/nemotron-3.5-lightning-30b-a3b","You are a fast FX technical triage model. Use only supplied OHLC-derived indicators. Do not invent prices, news, events or probabilities. Return concise JSON with preliminary_bias (BUY/SELL/NO TRADE), technical_alignment, missing_evidence, conflicts and reasons. Never call confidence a win probability.",evidence);
-  const superReview=await askNvidia(process.env.SUPER_MODEL||"nvidia/nemotron-3.5-super-vl-120b-a12b","You are an independent senior FX risk reviewer. Challenge the first model. Use only supplied evidence. Return concise JSON with bias (BUY/SELL/NO TRADE), grade, confidence (not win probability), rationale, risks, entry_zone, stop_loss, take_profit and risk_reward. If verified economic calendar data is unavailable, the final decision must be NO TRADE. Never imply certainty.",{evidence,lightning_assessment:lightning});
+  const lightning=await askNvidia(process.env.LIGHTNING_MODEL||"nvidia/nemotron-3.5-lightning-30b-a3b","You are a fast FX technical triage model. Use only supplied OHLC-derived indicators. Do not invent prices, news, events or probabilities. Return concise JSON with preliminary_bias (BUY/SELL/NO TRADE), technical_alignment, missing_evidence, conflicts and reasons. Never call confidence a win probability.",evidence,nvidiaKey);
+  const superReview=await askNvidia(process.env.SUPER_MODEL||"nvidia/nemotron-3.5-super-vl-120b-a12b","You are an independent senior FX risk reviewer. Challenge the first model. Use only supplied evidence. Return concise JSON with bias (BUY/SELL/NO TRADE), grade, confidence (not win probability), rationale, risks, entry_zone, stop_loss, take_profit and risk_reward. If verified economic calendar data is unavailable, the final decision must be NO TRADE. Never imply certainty.",{evidence,lightning_assessment:lightning},nvidiaKey);
   // Hard gate: no executable trade recommendation while calendar/event risk is not verified.
   return NextResponse.json({symbol:body.symbol,scanner_model:process.env.LIGHTNING_MODEL||"nvidia/nemotron-3.5-lightning-30b-a3b",reviewer_model:process.env.SUPER_MODEL||"nvidia/nemotron-3.5-super-vl-120b-a12b",indicators:metrics,scanner_assessment:lightning,review:superReview,decision:"NO TRADE",risk_gate:"Economic calendar provider is not connected; event risk cannot be verified.",data_source:"Twelve Data",as_of:metrics.last_candle_time,disclaimer:"AI output is decision support, not a guaranteed result or calibrated win probability."});
  }catch(error){return NextResponse.json({detail:error instanceof Error?error.message:"Analysis request failed."},{status:502});}
