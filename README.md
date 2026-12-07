@@ -20,6 +20,10 @@ Add these in Project Settings → Environment Variables for Production, Preview 
 
 After adding or changing environment variables, redeploy the Vercel project. Never add secrets to GitHub, client-side variables, or chat messages.
 
+
+## In-app API key entry
+Open **Settings → Provider API keys** to enter and test Twelve Data and NVIDIA credentials without visiting Vercel. Keys are held in the browser's `sessionStorage` for the active tab session and sent to the app's server routes over HTTPS in request headers. They are not committed to GitHub, written to Vercel environment variables, or persisted in a server database. Closing the browser session or clearing site data removes them. Do not use this on a shared device. For long-term multi-device storage, add authenticated user accounts and an encrypted secrets vault before enabling server-side persistence.
+
 ## Server routes
 - `GET /api/health` — server and provider-key status.
 - `GET /api/pairs` — all Forex pairs returned for the configured Twelve Data account.
