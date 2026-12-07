@@ -12,3 +12,30 @@
 .light .credential-card{background:#f7f9fc}
 .light .secret-input{background:#fff}
 @media(max-width:740px){.credential-title{flex-direction:column}.credential-card .heading-actions{width:100%}.credential-card .button{flex:1}}
+
+.mt5-connect{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:12px 0}
+.mt5-connect label{display:block;flex:1;min-width:240px;color:var(--muted);font-size:10px}
+.mt5-connect input{display:block;width:100%;height:38px;margin-top:6px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:#080f19;color:var(--txt);font:12px 'DM Mono'}
+.mt5-status{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:18px 0 12px;padding:10px 12px;border:1px solid #29433c;background:#10231f;border-radius:8px;color:var(--green);font:10px 'DM Mono'}
+.mt5-status i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:7px}
+.mt5-status small{color:var(--muted)}
+.mt5-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.mt5-metrics .stat>b{font-size:20px;overflow-wrap:anywhere}
+.mt5-meta{display:flex;gap:10px 22px;flex-wrap:wrap;padding:12px 0 16px;color:var(--muted);font-size:10px}
+.mt5-meta b{color:var(--txt);font-weight:600}
+.mt5-section-head{margin:16px 0 10px;align-items:center}
+.mt5-alert{padding:10px 12px;margin:8px 0;border:1px solid var(--line);border-left:3px solid #8190a5;border-radius:7px;background:#0d1724}
+.mt5-alert.warning{border-left-color:var(--orange)}
+.mt5-alert.critical{border-left-color:#f06e6e}
+.mt5-alert.info{border-left-color:var(--green)}
+.mt5-alert b{font-size:11px;color:var(--txt)}
+.mt5-alert p{font-size:10px;color:var(--muted);line-height:1.5;margin:4px 0 0}
+.mt5-analysis{white-space:pre-wrap;line-height:1.65;color:var(--txt);font-size:11px;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:8px;background:#0d1724}
+.mt5-history,.mt5-setup{margin-top:14px}
+.mt5-setup ol{padding-left:20px;color:var(--muted);font-size:11px;line-height:1.8}
+.mt5-setup a{color:var(--green)}
+.mt5-env{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.mt5-env code{font:10px 'DM Mono';padding:6px 8px;border-radius:5px;background:#0b1420;border:1px solid var(--line);color:var(--green)}
+.light .mt5-connect input,.light .mt5-analysis,.light .mt5-alert{background:#f7f9fc}
+@media(max-width:900px){.mt5-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:740px){.mt5-connect{align-items:stretch;flex-direction:column}.mt5-connect .button{justify-content:center}.mt5-status{align-items:flex-start;flex-direction:column}.mt5-metrics .stat>b{font-size:17px}}
