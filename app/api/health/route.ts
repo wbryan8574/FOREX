@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { providerKey } from "../../../lib/provider-keys";
 export const runtime = "nodejs";
-export async function GET() {
-  const marketData = Boolean(process.env.TWELVE_DATA_API_KEY);
-  const nvidia = Boolean(process.env.NVIDIA_API_KEY);
+export async function GET(request: NextRequest) {
+  const marketData = Boolean(providerKey(request, "twelveData"));
+  const nvidia = Boolean(providerKey(request, "nvidia"));
   return NextResponse.json({
     status: "ok",
     api: "FOREX AI server routes",
