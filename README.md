@@ -56,7 +56,12 @@ The repository includes a GitHub Actions workflow at `.github/workflows/android-
 
 To build it, open **Actions → Build FOREX Android APK → Run workflow** in GitHub. When the run succeeds, open the run, scroll to **Artifacts**, and download `forex-ai-android-apk`. Extract the ZIP to get `app-debug.apk`, then install it on your Android device. This debug APK is for direct installation/testing, not Play Store release signing.
 
-## HFM WebTrader and mobile app
+## HFM WebTrader, mobile app and Windows RTD investigation
+
+A Windows read-only compatibility check is provided in `windows/hfm-rtd-readonly-check.ps1`. It checks whether Microsoft Excel and the FX Blue RTD COM components appear to be installed and registered. It does not sign in, read account data, enable commands, submit orders, or change trades. Run it only after obtaining the RTD installer from HFM's official Premium Trader Tools area. The report contains local software-registration status only; it does not prove that the user's HFM Platform account is compatible.
+
+HFM's published Excel RTD guide describes account/price reads and command support for certain platforms, but also states that stop-loss and take-profit are not supported on its Tradable platform. HFM must confirm whether this restriction applies to the user's HFM Platform account and whether protective stops can be reliably attached and modified. Until then, this remains a compatibility investigation, not an execution bridge. Do not enable RTD command acceptance. No order submission, automated trade management, or live execution is implemented by the Windows check.
+
 
 FOREX AI is designed to sit alongside the HFM WebTrader browser platform and the HFM mobile app. HFM's public WebTrader documentation says the two HFM platforms synchronise account positions, alerts and trade history. WebTrader is powered by TradingView and can be launched from the HFM Client Area.
 
