@@ -38,3 +38,19 @@ The repository includes a GitHub Actions workflow at `.github/workflows/android-
 
 To build it, open **Actions → Build FOREX Android APK → Run workflow** in GitHub. When the run succeeds, open the run, scroll to **Artifacts**, and download `forex-ai-android-apk`. Extract the ZIP to get `app-debug.apk`, then install it on your Android device. This debug APK is for direct installation/testing, not Play Store release signing.
 
+## MetaTrader 5 account monitoring
+
+The MT5 page uses MetaApi's REST API for read-only account information and open positions. It does not expose trade execution routes.
+
+Add these variables in Vercel Project Settings → Environment Variables (Production and Preview as appropriate):
+
+- `METAAPI_TOKEN` — MetaApi API token, stored as a server-only Secret.
+- `METAAPI_ACCOUNT_ID` — account ID shown in MetaApi after your MT5 account is added and its API server is deployed.
+- `METAAPI_BASE_URL` — the regional REST API host shown in MetaApi → API access. The default in `.env.example` is the New York region example; replace it if your account is provisioned in another region.
+- `MT5_DASHBOARD_ACCESS_KEY` — a private dashboard access code of at least 24 characters. It protects the account-monitoring endpoints because this dashboard currently has no user sign-in system.
+
+In MetaApi, add your MT5 account using an investor/read-only password. Never enter the MetaApi token, MT5 master password, or investor password into the FOREX browser UI or commit them to GitHub. In FOREX → MT5 Account, enter only the dashboard access key.
+
+The page polls account information and open positions every 30 seconds while open. It reports low margin levels, positions without stop losses, floating losses, and position openings/closures detected during the active browser session. Alerts are currently in-app and session-based. Persistent history, email/push notifications while the app is closed, and multi-user encrypted credential storage are not included in this first version.
+
+For AI account commentary, configure `NVIDIA_API_KEY` server-side or enter the NVIDIA key in the existing Settings page. AI commentary is informational risk monitoring, not a trading instruction. No MT5 order placement, modification, or closing is implemented.
