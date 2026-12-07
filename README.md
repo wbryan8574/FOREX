@@ -30,6 +30,24 @@ Open **Settings → Provider API keys** to enter and test Twelve Data and NVIDIA
 - `GET /api/candles?symbol=EUR/USD&interval=1h&outputsize=250` — timestamped OHLC candles.
 - `POST /api/analyze` — derives EMA50/EMA200, RSI14, MACD, ATR14, and 50-candle support/resistance; calls Lightning then Super VL.
 
+## HFM-first approval-based trading policy
+
+The application policy is configured for HFM WebTrader and the HFM mobile app, with no MetaTrader or MetaApi dependency.
+
+- Maximum planned loss per new trade: 0.5% of current account equity. The analysis API clamps the requested risk percentage to 0.5%.
+- Every new position requires a fresh, explicit user approval.
+- After approval, the intended management authority is limited to pre-authorised stop-loss and take-profit rules. The agent must never widen a stop or otherwise increase the approved maximum loss.
+- Opening additional positions, changing the approved trade thesis, discretionary exits, or any action outside the pre-authorised protection rules requires another approval.
+- A trade proposal must show symbol, side, entry range, stop-loss, take-profit, volume, account-equity basis, estimated cash risk, spread/fees, margin impact, and expiry.
+- Approval must be bound to the exact proposal version and expire when the quote is stale or price moves outside the approved entry range.
+- Daily loss limits, maximum concurrent positions, exposure limits, duplicate-order protection, an audit log and a kill switch are mandatory before live execution.
+
+### Execution status and safety gate
+
+The approval policy and dashboard are configured, but live HFM order execution is **not implemented**. HFM's public WebTrader material documents manual order placement and management inside WebTrader, but does not document a supported third-party retail order API for this integration. Do not treat a dashboard approval as an executed order. Until HFM confirms and provides an authorised execution interface for this account, orders must be placed manually in HFM.
+
+The AI analysis endpoint also fails closed while the verified economic-calendar feed is unavailable: it returns NO TRADE rather than generating an executable approval request from incomplete event-risk evidence. The current HFM account snapshot is manually entered, not synchronised from the broker. No HFM login credentials are collected or stored.
+
 ## Safety and data integrity
 “All pairs” means all FX symbols discoverable and supported by the configured provider account and subscription, not every pair traded globally. The app does not invent prices or calendar events. The analysis route currently hard-blocks trade recommendations with NO TRADE because a verified economic calendar feed is not yet connected. AI confidence is not a calibrated win probability. No automatic order execution is included.
 
