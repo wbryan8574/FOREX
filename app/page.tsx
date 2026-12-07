@@ -13,7 +13,8 @@ export default function Home() {
  const [balance,setBalance]=useState("10000"),[risk,setRisk]=useState("1"),[stop,setStop]=useState("30");
  const [pairs,setPairs]=useState<Pair[]>(initialPairs.map(symbol=>({symbol}))),[providerPairs,setProviderPairs]=useState(false),[pairLoading,setPairLoading]=useState(false),[pairError,setPairError]=useState("");
  const [apiStatus,setApiStatus]=useState<"checking"|"online"|"offline">("checking"),[apiMessage,setApiMessage]=useState("Checking backend connection…");
- const [selected,setSelected]=useState("EUR/USD"),[timeframe,setTimeframe]=useState("1h"),[candles,setCandles]=useState<Candle[]>([]),[candleLoading,setCandleLoading]=useState(false),[candleError,setCandleError]=useState("");\n const [quote,setQuote]=useState<any>(null),[quoteLoading,setQuoteLoading]=useState(false),[quoteError,setQuoteError]=useState("");
+ const [selected,setSelected]=useState("EUR/USD"),[timeframe,setTimeframe]=useState("1h"),[candles,setCandles]=useState<Candle[]>([]),[candleLoading,setCandleLoading]=useState(false),[candleError,setCandleError]=useState("");
+ const [quote,setQuote]=useState<any>(null),[quoteLoading,setQuoteLoading]=useState(false),[quoteError,setQuoteError]=useState("");
  const [analysis,setAnalysis]=useState<any>(null),[analysisLoading,setAnalysisLoading]=useState(false),[analysisError,setAnalysisError]=useState("");
  const [page,setPage]=useState(1),[pageSize,setPageSize]=useState(20);
  const riskAmount=(Number(balance)||0)*(Number(risk)||0)/100, lots=Number(stop)>0?riskAmount/(Number(stop)*10):0;
