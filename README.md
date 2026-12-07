@@ -32,3 +32,9 @@ Open **Settings → Provider API keys** to enter and test Twelve Data and NVIDIA
 
 ## Safety and data integrity
 “All pairs” means all FX symbols discoverable and supported by the configured provider account and subscription, not every pair traded globally. The app does not invent prices or calendar events. The analysis route currently hard-blocks trade recommendations with NO TRADE because a verified economic calendar feed is not yet connected. AI confidence is not a calibrated win probability. No automatic order execution is included.
+
+## Android APK
+The repository includes a GitHub Actions workflow at `.github/workflows/android-apk.yml`. It wraps the live FOREX web app in a Capacitor Android shell and builds a debug-installable APK. The app requires an internet connection because it loads the hosted FOREX service.
+
+To build it, open **Actions → Build FOREX Android APK → Run workflow** in GitHub. When the run succeeds, open the run, scroll to **Artifacts**, and download `forex-ai-android-apk`. Extract the ZIP to get `app-debug.apk`, then install it on your Android device. This debug APK is for direct installation/testing, not Play Store release signing.
+
