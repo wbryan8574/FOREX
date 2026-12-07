@@ -1,7 +1,8 @@
+import { providerKey } from "../../../lib/provider-keys";
 import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 export async function GET(request:NextRequest) {
-  const key=process.env.TWELVE_DATA_API_KEY;
+  const key=providerKey(request, "twelveData");
   if(!key) return NextResponse.json({detail:"TWELVE_DATA_API_KEY is missing from Vercel environment variables."},{status:503});
   const params=request.nextUrl.searchParams;
   const symbol=params.get("symbol") || "";
