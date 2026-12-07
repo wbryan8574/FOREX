@@ -1,3 +1,4 @@
+import { providerKey } from "../../../lib/provider-keys";
 import { NextRequest,NextResponse } from "next/server";
 export const runtime="nodejs";
 type Candle={datetime?:string;open:string|number;high:string|number;low:string|number;close:string|number};
@@ -31,7 +32,8 @@ async function askNvidia(model:string,system:string,payload:any){
  return body?.choices?.[0]?.message?.content || "";
 }
 export async function POST(request:NextRequest){
- if(!process.env.NVIDIA_API_KEY)return NextResponse.json({detail:"NVIDIA_API_KEY is missing from Vercel environment variables."},{status:503});
+ const nvidiaKey = providerKey(request, "nvidia");
+ if(!nvidiaKey)return NextResponse.json({detail:"Enter and save your NVIDIA API key in Settings → API Keys, or configure NVIDIA_API_KEY in Vercel."},{status:503});
  try{
   const body:any=await request.json();
   if(typeof body.symbol!=="string"||!Array.isArray(body.candles)||body.candles.length<210)return NextResponse.json({detail:"Select a pair and provide at least 210 real OHLC candles before analysis."},{status:422});
