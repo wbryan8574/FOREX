@@ -5,10 +5,7 @@ import { auth } from "@/lib/auth/server";
 
 const ALLOWED_EMAIL = "bry.waf@gmail.com";
 const DEVICE_COOKIE = "forex_trusted_device";
-const authMiddleware = auth.middleware({
-  loginUrl: "/auth/sign-in",
-  publicRoutes: ["/auth/sign-in", "/auth/device-required", "/api/device/enroll"]
-});
+const authMiddleware = auth.middleware({ loginUrl: "/auth/sign-in" });
 
 function matchesHash(token: string, storedHash: string) {
   const actual = createHash("sha256").update(token).digest();
@@ -19,14 +16,8 @@ function matchesHash(token: string, storedHash: string) {
 export default async function proxy(request: NextRequest) {
   if (request.headers.has("Next-Action")) return;
 
-  const path = request.nextUrl.pathname;
   const authResponse = await authMiddleware(request);
   if (authResponse && authResponse.status >= 300 && authResponse.status < 400) return authResponse;
-
-  if (path === "/auth/sign-in" || path.startsWith("/api/auth/") || path === "/api/auth" ||
-      path === "/api/device/enroll" || path === "/auth/device-required") {
-    return authResponse;
-  }
 
   const { data: session } = await auth.getSession();
   if (!session?.user) return authResponse;
@@ -53,5 +44,5 @@ export default async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"]
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|auth/sign-in|auth/device-required|api/auth|api/device/enroll).*)"]
 };
