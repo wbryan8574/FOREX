@@ -15,7 +15,9 @@
     "react-dom": "19.1.1",
     "lucide-react": "^0.468.0",
     "@capacitor/core": "^7.4.3",
-    "@capacitor/android": "^7.4.3"
+    "@capacitor/android": "^7.4.3",
+    "@neondatabase/auth": "latest",
+    "@neondatabase/serverless": "latest"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
