@@ -165,9 +165,9 @@ string PositionsJson()
          "\"symbol\":\""+EscapeJson(OrderSymbol())+"\","+
          "\"type\":\""+type+"\","+
          "\"lots\":"+DoubleToString(OrderLots(),2)+","+
-         "\"openPrice\":"+DoubleToString(OrderOpenPrice(),Digits)+","+
-         "\"stopLoss\":"+DoubleToString(OrderStopLoss(),Digits)+","+
-         "\"takeProfit\":"+DoubleToString(OrderTakeProfit(),Digits)+","+
+         "\"openPrice\":"+DoubleToString(OrderOpenPrice(),(int)MarketInfo(OrderSymbol(),MODE_DIGITS))+","+
+         "\"stopLoss\":"+DoubleToString(OrderStopLoss(),(int)MarketInfo(OrderSymbol(),MODE_DIGITS))+","+
+         "\"takeProfit\":"+DoubleToString(OrderTakeProfit(),(int)MarketInfo(OrderSymbol(),MODE_DIGITS))+","+
          "\"profit\":"+DoubleToString(OrderProfit()+OrderSwap()+OrderCommission(),2)+"}";
       if(StringLen(json)>90000) break;
    }
@@ -205,18 +205,18 @@ bool SendHeartbeat()
    return ok;
 }
 
-bool HasCommandAlready(string commandId)
+int FindCommandTicket(string commandId)
 {
    string marker="FXAI:"+commandId;
    for(int i=OrdersTotal()-1;i>=0;i--)
    {
-      if(OrderSelect(i,SELECT_BY_POS,MODE_TRADES) && OrderMagicNumber()==MagicNumber && StringFind(OrderComment(),marker)>=0) return true;
+      if(OrderSelect(i,SELECT_BY_POS,MODE_TRADES) && OrderMagicNumber()==MagicNumber && StringFind(OrderComment(),marker)>=0) return OrderTicket();
    }
    for(int j=OrdersHistoryTotal()-1;j>=0;j--)
    {
-      if(OrderSelect(j,SELECT_BY_POS,MODE_HISTORY) && OrderMagicNumber()==MagicNumber && StringFind(OrderComment(),marker)>=0) return true;
+      if(OrderSelect(j,SELECT_BY_POS,MODE_HISTORY) && OrderMagicNumber()==MagicNumber && StringFind(OrderComment(),marker)>=0) return OrderTicket();
    }
-   return false;
+   return 0;
 }
 
 void Acknowledge(string commandId,string status,int ticket,string message)
@@ -248,7 +248,7 @@ void PollApprovedCommand()
    if(!EnableExecution) { Print("FOREX AI: approved instruction ",id," is queued, but EA execution is disabled."); return; }
    if(IsDemo()==false && !AllowLiveAccountExecution) { Acknowledge(id,"rejected",0,"Live-account execution is disabled in EA inputs."); return; }
    if(!IsTradeAllowed()||!IsConnected()||!IsExpertEnabled()) { Acknowledge(id,"rejected",0,"Terminal trading permission or connection unavailable."); return; }
-   if(HasCommandAlready(id)) { Acknowledge(id,"rejected",0,"Duplicate command prevented."); return; }
+   int existingTicket=FindCommandTicket(id);\n   if(existingTicket>0) { Acknowledge(id,"executed",existingTicket,"Previously executed command detected; duplicate submission prevented."); return; }
    if(side!="BUY"&&side!="SELL") { Acknowledge(id,"rejected",0,"Unsupported order side."); return; }
    if(!MarketInfo(symbol,MODE_TRADEALLOWED)) { Acknowledge(id,"rejected",0,"Broker does not allow trading this symbol."); return; }
 
@@ -259,15 +259,15 @@ void PollApprovedCommand()
    double tickSize=MarketInfo(symbol,MODE_TICKSIZE)*point;
    double tickValue=MarketInfo(symbol,MODE_TICKVALUE);
    double minLot=MarketInfo(symbol,MODE_MINLOT), maxLot=MarketInfo(symbol,MODE_MAXLOT), lotStep=MarketInfo(symbol,MODE_LOTSTEP);
-   int stopLevel=(int)MarketInfo(symbol,MODE_STOPLEVEL);
+   int stopLevel=(int)MarketInfo(symbol,MODE_STOPLEVEL);\n   int freezeLevel=(int)MarketInfo(symbol,MODE_FREEZELEVEL);
    int type=(side=="BUY"?OP_BUY:OP_SELL);
    double price=(side=="BUY"?ask:bid);
-   if(price<=0||point<=0||tickSize<=0||tickValue<=0||lotStep<=0) { Acknowledge(id,"rejected",0,"Invalid broker quote or contract metadata."); return; }
+   if(price<=0||point<=0||tickSize<=0||tickValue<=0||lotStep<=0||quoteTime<=0||TimeCurrent()-quoteTime>30) { Acknowledge(id,"rejected",0,"Invalid broker quote or contract metadata."); return; }
    if(spread>MaxSpreadPoints) { Acknowledge(id,"rejected",0,"Spread exceeds the EA limit."); return; }
    if(side=="BUY" && (price>maxEntry || sl>=price || tp<=price)) { Acknowledge(id,"rejected",0,"BUY quote moved outside approved entry or invalid SL/TP."); return; }
    if(side=="SELL" && (price<maxEntry || sl<=price || tp>=price)) { Acknowledge(id,"rejected",0,"SELL quote moved outside approved entry or invalid SL/TP."); return; }
    if(lots<minLot||lots>maxLot||MathAbs(lots/lotStep-MathRound(lots/lotStep))>0.0001) { Acknowledge(id,"rejected",0,"Lot size violates broker min/max/step."); return; }
-   if(MathAbs(price-sl)<stopLevel*point||MathAbs(price-tp)<stopLevel*point) { Acknowledge(id,"rejected",0,"Stop-loss or take-profit violates broker stop level."); return; }
+   if(MathAbs(price-sl)<MathMax(stopLevel,freezeLevel)*point||MathAbs(price-tp)<MathMax(stopLevel,freezeLevel)*point) { Acknowledge(id,"rejected",0,"Stop-loss or take-profit violates broker stop level."); return; }
    double riskPerLot=MathAbs(price-sl)/tickSize*tickValue;
    double actualRisk=riskPerLot*lots;
    double equity=AccountEquity();
