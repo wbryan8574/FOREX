@@ -19,25 +19,36 @@ export async function POST(request:Request) {
   try {
     const sql = db();
     const terminalToken = randomBytes(32).toString("base64url");
+    // A fresh, owner-authorized one-time challenge may rotate the token for the
+    // same broker account. It cannot take over an account owned by another user.
     const rows = await sql`
       WITH consumed AS (
         UPDATE forex_private.mt4_pairing_challenges
         SET consumed_at=now()
         WHERE challenge_hash=${hash(code)} AND platform='MT4' AND consumed_at IS NULL AND expires_at>now()
         RETURNING user_id,terminal_label
-      ), inserted AS (
+      ), upserted AS (
         INSERT INTO forex_private.mt4_terminals
-          (user_id,platform,terminal_label,broker_company,server_name,account_number,account_currency,credential_hash)
-        SELECT user_id,'MT4',terminal_label,${brokerCompany},${serverName},${accountNumber},${currency},${hash(terminalToken)}
+          (user_id,platform,terminal_label,broker_company,server_name,account_number,account_currency,credential_hash,credential_created_at,revoked_at,last_seen_at)
+        SELECT user_id,'MT4',terminal_label,${brokerCompany},${serverName},${accountNumber},${currency},${hash(terminalToken)},now(),NULL,NULL
         FROM consumed
+        ON CONFLICT (platform,broker_company,server_name,account_number)
+        DO UPDATE SET
+          terminal_label=EXCLUDED.terminal_label,
+          account_currency=EXCLUDED.account_currency,
+          credential_hash=EXCLUDED.credential_hash,
+          credential_created_at=now(),
+          revoked_at=NULL,
+          last_seen_at=NULL
+        WHERE forex_private.mt4_terminals.user_id=EXCLUDED.user_id
         RETURNING id,user_id
       )
-      SELECT id,user_id FROM inserted
+      SELECT id,user_id FROM upserted
     `;
-    if (!rows.length) return NextResponse.json({error:"Pairing code is invalid, expired, already used, or this account is already paired."},{status:409});
+    if (!rows.length) return NextResponse.json({error:"Pairing code is invalid, expired, already used, or the account is already registered to another FOREX AI user."},{status:409});
     const terminalId = String(rows[0].id);
     await sql`INSERT INTO forex_private.mt4_audit_events (actor_user_id,terminal_id,event_type,outcome,metadata_json) VALUES (${rows[0].user_id},${terminalId},'terminal_paired','paired',${JSON.stringify({platform:"MT4",brokerCompany,serverName,accountNumber})}::jsonb)`;
-    return NextResponse.json({ok:true,terminalId,terminalToken,readOnly:true,executionEnabled:false,message:"Paired. Store the terminal token locally in the MT4 terminal. No HFM password was requested."},{headers:{"Cache-Control":"no-store"}});
+    return NextResponse.json({ok:true,terminalId,terminalToken,readOnly:true,executionEnabled:false,message:"Terminal paired. Its persistent token is stored locally in MT4. A one-time pairing code is not needed for normal reconnects."},{headers:{"Cache-Control":"no-store"}});
   } catch {
     return NextResponse.json({error:"MT4 pairing failed. Verify the account identity and database availability."},{status:503});
   }
