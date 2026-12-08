@@ -1,6 +1,6 @@
 # FOREX AI + HFM MT4 integration plan
 
-**Status: design and read-only scaffold only. Live MT4 execution is disabled. HFM's written confirmation supplied by the user explicitly covers MT5, not MT4. Obtain separate written HFM confirmation for MT4 before enabling any MT4 order submission.**
+**Status: HFM has confirmed MT4 custom EAs and HTTPS WebRequest in writing for the described workflow, subject to its stated conditions. The EA remains read-only; the HTTPS bridge and all order execution are not yet implemented. Demo validation is required before any future execution phase.**
 
 ## Target operating model
 
@@ -14,16 +14,9 @@
 
 ## Authorization and broker conditions
 
-The HFM Trading Department email supplied for this project confirms custom Expert Advisors and external HTTPS WebRequest communication for HFM MT5 Zero Spread accounts, subject to HFM's stated conditions. It does **not** establish MT4 authorization.
+HFM Trading Department has now confirmed in writing that custom MQL4 Expert Advisors are supported on HFM MT4 Zero Spread accounts and that MT4 native HTTPS WebRequest communication to the user's private app is permitted after explicit URL whitelisting. HFM also confirmed that externally generated trade ideas manually approved by the account holder before execution are permitted for personal trading, subject to its Client Agreement and restrictions on latency arbitrage, price-feed manipulation, execution exploitation, order limits, request rates and VPS conditions.
 
-Before any MT4 order execution is enabled, obtain written confirmation from HFM Kenya that:
-- Custom MQL4 Expert Advisors are permitted on the user's specific HFM MT4 account type and HFM entity.
-- The EA may receive externally generated trade proposals after explicit client approval.
-- MT4's native HTTPS WebRequest communication to the FOREX AI app is permitted and the app origin may be whitelisted.
-- Automatic management of an already-approved position is permitted.
-- MT4-specific order, lot, request-rate, VPS, symbol, stop-distance or execution restrictions are understood.
-
-Do not imply that MT5 approval automatically extends to MT4. Do not disguise the EA, its origin, logic or communication path. No latency arbitrage, price-feed manipulation, execution-error exploitation or abusive request loops.
+This confirmation clears the broker-permission gate for the described MT4 workflow. It does not implement the integration, provide a broker-side API, or replace demo testing. Do not disguise the EA, its origin, logic or communication path. No latency arbitrage, price-feed manipulation, execution-error exploitation or abusive request loops.
 
 ## Components
 
@@ -73,9 +66,10 @@ The current analysis API returns NO TRADE while a verified economic-calendar fee
 - This initial scaffold does not communicate with FOREX AI and does not contain WebRequest or order-submission calls.
 
 ### Phase 2: authenticated HTTPS read-only bridge
+- Follow mt4/BRIDGE_SECURITY_DESIGN.md for the API contract, pairing, data model and security requirements.
 - Implement authenticated pairing, heartbeat, account snapshot and open-order reporting.
-- Use HTTPS, short-lived credentials, one-time nonces, device/account binding, replay protection and revocation.
-- Do not place trade instructions in a generic unauthenticated polling endpoint.
+- Use HTTPS, short-lived one-time pairing challenges, revocable device credentials, account/server binding, request IDs, replay protection and rate limits.
+- Do not create any order-command endpoint or reuse a read-only credential for execution.
 
 ### Phase 3: demo-only execution
 - Only after HFM MT4 written confirmation, implement execution behind a server-side and EA-side disabled-by-default gate.
@@ -92,7 +86,7 @@ The current analysis API returns NO TRADE while a verified economic-calendar fee
 
 - Existing MT5 read-only diagnostic scaffold: mt5/FOREX_AI_ReadOnly_Connector.mq5.
 - New MT4 read-only diagnostic scaffold: mt4/FOREX_AI_MT4_ReadOnly_Connector.mq4.
-- No MT4 HTTPS bridge, EA pairing, durable command queue or order execution has been implemented.
+- HFM MT4 permission is confirmed in writing. The HTTPS bridge, EA pairing, durable telemetry store and order execution have not been implemented.
 - No MT4 source has been compiled in MetaEditor or tested against an HFM demo account yet.
 - The app's analysis endpoint remains fail-closed while the verified economic calendar is unavailable.
-- Do not describe FOREX AI as connected to MT4 or capable of MT4 live automated trading until each phase is implemented and verified.
+- Do not describe FOREX AI as connected to MT4 or capable of MT4 live automated trading until the read-only bridge is implemented and demo-verified, followed by a separately tested demo execution phase.
