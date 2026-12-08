@@ -22,6 +22,12 @@ Suggested routes (not yet implemented):
 
 Do not implement any order-command or execution endpoint in the read-only phase.
 
+## Google sign-in and account ownership
+
+FOREX AI uses Neon Managed Better Auth with Google as the sign-in provider. The dashboard is protected by a server-validated session. Pairing endpoints must call `auth.getSession()` on the server and take the owner ID only from `session.user.id`; never accept a browser-supplied user ID, email address, or account owner field. The database stores that UUID and enforces foreign keys to `neon_auth.user(id)` for pairing challenges, terminals and audit actors. Each MT4 terminal has one globally unique broker/platform/account identity and one authenticated owner. Dashboard list, snapshot and revoke queries must always include the authenticated user ID.
+
+Google's shared OAuth credentials are for development and pre-production only. Production sign-in requires a Google OAuth client owned by the application owner, configured in Neon Auth. Only the exact FOREX AI HTTPS origin is trusted for redirects.
+
 ## Pairing and identity
 
 1. User signs in to FOREX AI using a real authenticated account. Anonymous browser sessions are insufficient.
