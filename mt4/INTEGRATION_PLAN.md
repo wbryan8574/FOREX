@@ -1,0 +1,98 @@
+# FOREX AI + HFM MT4 integration plan
+
+**Status: design and read-only scaffold only. Live MT4 execution is disabled. HFM's written confirmation supplied by the user explicitly covers MT5, not MT4. Obtain separate written HFM confirmation for MT4 before enabling any MT4 order submission.**
+
+## Target operating model
+
+1. FOREX AI analyses verified market data and produces a complete trade proposal.
+2. The proposal identifies broker symbol, direction, order type, entry tolerance, volume, stop loss, take profit, account-equity basis, planned cash risk, spread and commission assumptions, margin estimate, expiry and unique proposal ID.
+3. The user explicitly approves that exact proposal in FOREX AI. Every new position requires a new approval.
+4. A local MetaTrader 4 Expert Advisor (EA) retrieves only the one-time approved instruction over HTTPS after the authenticated bridge is implemented.
+5. The EA independently checks account/server binding, quote freshness, symbol contract details, lot step/minimum/maximum, stop and freeze levels, free margin, spread, expiry, risk and duplicate state.
+6. Only after all checks pass may a future execution-enabled version submit an order with protective stop-loss and take-profit parameters.
+7. The EA reports accepted/rejected execution and position state to FOREX AI. It may manage only the already-approved position and only within approved management rules.
+
+## Authorization and broker conditions
+
+The HFM Trading Department email supplied for this project confirms custom Expert Advisors and external HTTPS WebRequest communication for HFM MT5 Zero Spread accounts, subject to HFM's stated conditions. It does **not** establish MT4 authorization.
+
+Before any MT4 order execution is enabled, obtain written confirmation from HFM Kenya that:
+- Custom MQL4 Expert Advisors are permitted on the user's specific HFM MT4 account type and HFM entity.
+- The EA may receive externally generated trade proposals after explicit client approval.
+- MT4's native HTTPS WebRequest communication to the FOREX AI app is permitted and the app origin may be whitelisted.
+- Automatic management of an already-approved position is permitted.
+- MT4-specific order, lot, request-rate, VPS, symbol, stop-distance or execution restrictions are understood.
+
+Do not imply that MT5 approval automatically extends to MT4. Do not disguise the EA, its origin, logic or communication path. No latency arbitrage, price-feed manipulation, execution-error exploitation or abusive request loops.
+
+## Components
+
+### FOREX AI web application
+- Proposal generation with exact versioned terms and explicit approve/reject controls.
+- Durable server-side proposal state, expiry, single-use approval and append-only audit history.
+- Authenticated EA pairing with revocable device identity.
+- Endpoints for pending approved instructions, execution acknowledgements, heartbeats and position snapshots.
+- No broker password, investor password, OTP or MT4 terminal credentials collected or stored.
+
+### Local Windows MT4 terminal
+- Official HFM MT4 desktop terminal, signed in directly by the user.
+- Custom MQL4 EA attached to a chart.
+- Future bridge uses MT4's native WebRequest over HTTPS after URL whitelisting and HFM confirmation.
+- Terminal and EA must remain online for continuous automatic management. VPS use requires HFM conditions to be checked.
+
+## Mandatory risk and execution controls
+
+- Maximum planned risk per new trade: 0.5% of current account equity.
+- Calculate volume using actual symbol tick size, tick value, contract size, account currency conversion, stop distance and realistic commission assumptions. Never assume a universal pip value.
+- Round lots down to the broker's lot step. Reject below minimum or above maximum.
+- Recalculate risk immediately before submission. Reject if equity or price changes make the approved risk invalid.
+- Validate MODE_MINLOT, MODE_MAXLOT, MODE_LOTSTEP, MODE_TICKSIZE, MODE_TICKVALUE, MODE_STOPLEVEL, MODE_FREEZELEVEL, spread and trade permission against the live terminal.
+- Require protective SL and TP in the initial order request where broker rules allow. Verify broker-side protection.
+- If a protective stop cannot be attached or verified, attempt a controlled close, issue a critical alert and disable new entries.
+- Never widen the approved stop or increase approved risk. Any new position requires fresh user approval.
+- Reject stale/changed prices, excessive spread, insufficient margin, market-closed conditions, symbol mismatch, invalid lot sizing, invalid stop distances, expired instructions and broker pre-check failures.
+- Enforce daily loss, maximum positions, symbol and correlated exposure limits, duplicate-order prevention, persistent audit records and a global kill switch.
+- The 0.5% figure is a planned-risk ceiling, not a guaranteed maximum loss. Gaps, slippage, execution failures and outages can cause larger losses.
+
+## Fail-closed analysis requirements
+
+The current analysis API returns NO TRADE while a verified economic-calendar feed is unavailable. Keep this server-side gate in place until the event feed, timestamps, currency mapping, impact classification and blackout policy are implemented and tested. Neither MT4 nor MT5 may bypass it.
+
+## Implementation phases
+
+### Phase 0: MT4 broker confirmation and account setup
+- Obtain HFM's separate written MT4 confirmation described above.
+- Open an HFM MT4 demo account of the intended account type.
+- Install the official HFM MT4 desktop terminal and sign in locally.
+- Record the exact server name, account currency and broker symbol names/suffixes from Market Watch. Do not hard-code symbols from another account type.
+
+### Phase 1: read-only diagnostics
+- Compile and attach FOREX_AI_MT4_ReadOnly_Connector.mq4 to a demo chart.
+- Confirm terminal connection, account metadata, equity/margin, open orders and current chart-symbol contract metadata.
+- Confirm that no trading operation is performed.
+- This initial scaffold does not communicate with FOREX AI and does not contain WebRequest or order-submission calls.
+
+### Phase 2: authenticated HTTPS read-only bridge
+- Implement authenticated pairing, heartbeat, account snapshot and open-order reporting.
+- Use HTTPS, short-lived credentials, one-time nonces, device/account binding, replay protection and revocation.
+- Do not place trade instructions in a generic unauthenticated polling endpoint.
+
+### Phase 3: demo-only execution
+- Only after HFM MT4 written confirmation, implement execution behind a server-side and EA-side disabled-by-default gate.
+- Test approval expiry, replay, wrong account, stale quotes, lot sizing, stop/freeze levels, margin, commission, requotes, partial fills, disconnects, restart recovery and duplicate prevention.
+- Verify broker-side SL/TP after every order and reconcile every action against MT4 history and the FOREX AI audit log.
+- Keep live-account execution disabled throughout demo testing.
+
+### Phase 4: controlled live readiness
+- Requires HFM MT4 written permission, completed demo evidence, explicit user activation, tested kill switch and emergency-close procedure.
+- Start with minimum permitted volume and active supervision.
+- Keep MT5 and MT4 execution agents independently account-bound; never let one agent issue commands to the other terminal.
+
+## Current implementation status
+
+- Existing MT5 read-only diagnostic scaffold: mt5/FOREX_AI_ReadOnly_Connector.mq5.
+- New MT4 read-only diagnostic scaffold: mt4/FOREX_AI_MT4_ReadOnly_Connector.mq4.
+- No MT4 HTTPS bridge, EA pairing, durable command queue or order execution has been implemented.
+- No MT4 source has been compiled in MetaEditor or tested against an HFM demo account yet.
+- The app's analysis endpoint remains fail-closed while the verified economic calendar is unavailable.
+- Do not describe FOREX AI as connected to MT4 or capable of MT4 live automated trading until each phase is implemented and verified.
