@@ -2,8 +2,8 @@ import { providerKey } from "../../../lib/provider-keys";
 import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 export async function GET(request:NextRequest) {
-  const key=providerKey(request, "twelveData");
-  if(!key) return NextResponse.json({detail:"TWELVE_DATA_API_KEY is missing from Vercel environment variables."},{status:503});
+  const key=await providerKey(request, "twelveData");
+  if(!key) return NextResponse.json({detail:"Twelve Data API key is not saved. Open Settings to add it."},{status:503});
   const params=request.nextUrl.searchParams;
   const symbol=params.get("symbol") || "";
   const interval=params.get("interval") || "1h";
