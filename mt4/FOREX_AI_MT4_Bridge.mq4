@@ -23,6 +23,7 @@ string g_token = "";
 bool g_pairingOk = false;
 datetime g_lastHeartbeat = 0;
 int g_serverUtcOffset = 0;
+int g_lastHttpStatus = 0;
 
 string EscapeJson(string value)
 {
@@ -89,6 +90,7 @@ bool HttpRequest(string method,string path,string body,string &response,string b
    string responseHeaders;
    ResetLastError();
    int status=WebRequest(method,url,headers,HttpTimeoutMs,data,result,responseHeaders);
+   g_lastHttpStatus=status;
    if(status==-1)
    {
       Print("FOREX AI bridge HTTP error: ",GetLastError(),". Add the exact dashboard URL to MT4 WebRequest allowlist.");
@@ -305,8 +307,32 @@ int OnInit()
    if(ReportIntervalSeconds<10||MaxRiskPercent<=0||MaxRiskPercent>0.5) { Print("Invalid polling interval or risk cap. Maximum allowed is 0.5%."); return INIT_PARAMETERS_INCORRECT; }
    MathSrand((int)TimeLocal());
    g_serverUtcOffset=(int)(TimeCurrent()-TimeGMT());
-   if(!LoadToken()) g_pairingOk=PairTerminal(); else g_pairingOk=true;
-   if(!g_pairingOk) { Print("FOREX AI bridge not paired. Create a pairing code in the dashboard and enter it in PairingCode."); return INIT_FAILED; }
+
+   // Reuse the locally stored terminal token on every normal restart.
+   // If the server explicitly rejects it, allow a fresh owner-authorized
+   // one-time pairing challenge to renew the token for this same account.
+   if(LoadToken())
+   {
+      g_pairingOk=SendHeartbeat();
+      if(!g_pairingOk && g_lastHttpStatus==401)
+      {
+         Print("FOREX AI: saved terminal token was rejected or revoked. Attempting secure re-pair with the supplied one-time code.");
+         FileDelete(TOKEN_FILE);
+         g_token="";
+         if(StringLen(PairingCode)>=20) g_pairingOk=PairTerminal();
+         else Print("FOREX AI: generate a fresh one-time code in the dashboard and enter it in PairingCode to renew this terminal.");
+      }
+   }
+   else
+   {
+      g_pairingOk=PairTerminal();
+   }
+
+   if(!g_pairingOk)
+   {
+      Print("FOREX AI bridge not connected. Check the WebRequest allowlist, dashboard URL, pairing code, and Experts log.");
+      return INIT_FAILED;
+   }
    EventSetTimer(ReportIntervalSeconds);
    SendHeartbeat();
    return INIT_SUCCEEDED;
