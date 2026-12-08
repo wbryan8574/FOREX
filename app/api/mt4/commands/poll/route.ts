@@ -5,6 +5,7 @@ export const runtime="nodejs"; export const dynamic="force-dynamic";
 const digest=(v:string)=>createHash("sha256").update(v).digest("hex");
 function db(){if(!process.env.DATABASE_URL)throw new Error("Neon database is unavailable.");return neon(process.env.DATABASE_URL);}
 export async function GET(request:Request){
+ if(process.env.MT4_EXECUTION_ENABLED!=="true"||process.env.ECONOMIC_CALENDAR_VERIFIED!=="true")return NextResponse.json({ok:true,command:null,executionLocked:true},{headers:{"Cache-Control":"no-store"}});
  const h=request.headers.get("authorization")||"",token=h.startsWith("Bearer ")?h.slice(7).trim():"";
  const rid=request.headers.get("x-forex-request-id")||"",stamp=Number(request.headers.get("x-forex-timestamp")||0);
  if(token.length<32||rid.length<16||rid.length>128||!Number.isFinite(stamp)||Math.abs(Date.now()-stamp)>120000)return NextResponse.json({error:"Invalid terminal authentication."},{status:401});
