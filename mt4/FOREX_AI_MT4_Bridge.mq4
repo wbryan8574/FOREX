@@ -256,7 +256,7 @@ void PollApprovedCommand()
    double point=MarketInfo(symbol,MODE_POINT);
    double bid=MarketInfo(symbol,MODE_BID), ask=MarketInfo(symbol,MODE_ASK);
    double spread=MarketInfo(symbol,MODE_SPREAD);
-   double tickSize=MarketInfo(symbol,MODE_TICKSIZE);
+   double tickSize=MarketInfo(symbol,MODE_TICKSIZE)*point;
    double tickValue=MarketInfo(symbol,MODE_TICKVALUE);
    double minLot=MarketInfo(symbol,MODE_MINLOT), maxLot=MarketInfo(symbol,MODE_MAXLOT), lotStep=MarketInfo(symbol,MODE_LOTSTEP);
    int stopLevel=(int)MarketInfo(symbol,MODE_STOPLEVEL);
