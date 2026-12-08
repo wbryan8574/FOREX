@@ -313,14 +313,22 @@ int OnInit()
    // one-time pairing challenge to renew the token for this same account.
    if(LoadToken())
    {
-      g_pairingOk=SendHeartbeat();
-      if(!g_pairingOk && g_lastHttpStatus==401)
+      bool tokenAccepted=SendHeartbeat();
+      if(tokenAccepted) g_pairingOk=true;
+      else if(g_lastHttpStatus==401)
       {
          Print("FOREX AI: saved terminal token was rejected or revoked. Attempting secure re-pair with the supplied one-time code.");
          FileDelete(TOKEN_FILE);
          g_token="";
          if(StringLen(PairingCode)>=20) g_pairingOk=PairTerminal();
          else Print("FOREX AI: generate a fresh one-time code in the dashboard and enter it in PairingCode to renew this terminal.");
+      }
+      else
+      {
+         // Temporary network/server errors must not remove an otherwise valid
+         // locally stored token or cause the EA to detach from the chart.
+         g_pairingOk=true;
+         Print("FOREX AI: saved terminal token found. Initial heartbeat could not be confirmed; the EA will retry automatically.");
       }
    }
    else
