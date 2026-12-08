@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 type Position = { symbol?: string; direction?: string; volume?: number; entryPrice?: number; currentPrice?: number; stopLoss?: number; takeProfit?: number; floatingPnl?: number };
 export async function POST(request: Request) {
   try {
-    const key = providerKey(request, "nvidia");
+    const key = await providerKey(request, "nvidia");
     if (!key) return NextResponse.json({ detail: "Configure NVIDIA_API_KEY in Vercel or enter your NVIDIA key in Settings." }, { status: 503 });
     const body = await request.json(), raw = body?.account || {};
     const balance=Number(raw.balance), equity=Number(raw.equity), freeMargin=Number(raw.freeMargin);
