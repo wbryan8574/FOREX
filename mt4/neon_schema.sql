@@ -86,3 +86,33 @@ CREATE INDEX IF NOT EXISTS mt4_audit_events_terminal_created_idx
 
 REVOKE ALL ON ALL TABLES IN SCHEMA forex_private FROM PUBLIC;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA forex_private FROM PUBLIC;
+
+
+-- Phase 3: separately scoped, explicitly approved trade instructions.
+-- This queue is server-gated by MT4_EXECUTION_ENABLED and ECONOMIC_CALENDAR_VERIFIED.
+CREATE TABLE IF NOT EXISTS forex_private.mt4_trade_commands (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  terminal_id uuid NOT NULL REFERENCES forex_private.mt4_terminals(id) ON DELETE CASCADE,
+  created_by uuid NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  symbol text NOT NULL CHECK (char_length(symbol) BETWEEN 3 AND 32),
+  side text NOT NULL CHECK (side IN ('BUY','SELL')),
+  order_type text NOT NULL DEFAULT 'MARKET' CHECK (order_type = 'MARKET'),
+  lots numeric(12,4) NOT NULL CHECK (lots > 0),
+  stop_loss numeric(20,10) NOT NULL CHECK (stop_loss > 0),
+  take_profit numeric(20,10) NOT NULL CHECK (take_profit > 0),
+  max_entry_price numeric(20,10) NOT NULL CHECK (max_entry_price > 0),
+  planned_risk_cash numeric(20,8) NOT NULL CHECK (planned_risk_cash > 0),
+  equity_at_approval numeric(20,8) NOT NULL CHECK (equity_at_approval > 0),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','leased','executed','rejected','expired')),
+  expires_at timestamptz NOT NULL,
+  leased_at timestamptz,
+  completed_at timestamptz,
+  broker_ticket bigint,
+  result_message text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS mt4_trade_commands_terminal_status_created_idx
+  ON forex_private.mt4_trade_commands (terminal_id,status,created_at);
+CREATE INDEX IF NOT EXISTS mt4_trade_commands_user_created_idx
+  ON forex_private.mt4_trade_commands (created_by,created_at DESC);
+REVOKE ALL ON forex_private.mt4_trade_commands FROM PUBLIC;
