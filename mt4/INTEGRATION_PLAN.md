@@ -85,7 +85,12 @@ The current analysis API returns NO TRADE while a verified economic-calendar fee
 ## Current implementation status
 
 - Existing MT5 read-only diagnostic scaffold: mt5/FOREX_AI_ReadOnly_Connector.mq5.
-- New MT4 read-only diagnostic scaffold: mt4/FOREX_AI_MT4_ReadOnly_Connector.mq4.\n- Paired MT4 bridge EA: mt4/FOREX_AI_MT4_Bridge.mq4. It reports telemetry and can poll explicitly approved commands; execution is disabled by default and live-account execution requires a separate EA input.\n- Server routes: pair/start, pair/complete, heartbeat, terminals list/revoke, command approval, command polling and acknowledgement under app/api/mt4/.\n- Dashboard workspace: /mt4, linked from the main navigation.\n- Trade-command schema: forex_private.mt4_trade_commands in the forex-ai-mt4 Neon project.\n- Server execution gate: MT4_EXECUTION_ENABLED=true and ECONOMIC_CALENDAR_VERIFIED=true are both required; neither is enabled by default.
+- New MT4 read-only diagnostic scaffold: mt4/FOREX_AI_MT4_ReadOnly_Connector.mq4.
+- Paired MT4 bridge EA: mt4/FOREX_AI_MT4_Bridge.mq4. It reports telemetry and can poll explicitly approved commands; execution is disabled by default and live-account execution requires a separate EA input.
+- Server routes: pair/start, pair/complete, heartbeat, terminals list/revoke, command approval, command polling and acknowledgement under app/api/mt4/.
+- Dashboard workspace: /mt4, linked from the main navigation.
+- Trade-command schema: forex_private.mt4_trade_commands in the forex-ai-mt4 Neon project.
+- Server execution gate: MT4_EXECUTION_ENABLED=true and ECONOMIC_CALENDAR_VERIFIED=true are both required; neither is enabled by default.
 - HFM MT4 permission is confirmed in writing. Pairing, heartbeat telemetry, terminal revocation, approved-command queueing, polling and acknowledgements are implemented. The command queue is not yet exposed through an AI-generated proposal approval UI.
 - No MT4 source has been compiled in MetaEditor or tested against an HFM demo account yet. Treat the EA as unverified until compilation and demo testing are completed.
 - The app's analysis endpoint remains fail-closed while the verified economic calendar is unavailable.
