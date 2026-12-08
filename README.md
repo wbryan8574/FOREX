@@ -32,7 +32,7 @@ Open **Settings → Provider API keys** to enter and test Twelve Data and NVIDIA
 
 ## HFM-first approval-based trading policy
 
-The application policy is configured for HFM WebTrader and the HFM mobile app, with no MetaTrader or MetaApi dependency.
+The application is being developed around HFM with approval-based execution adapters. MT5 is the first broker-confirmed MetaTrader route; an MT4 read-only adapter is now scaffolded separately. No MetaApi dependency is used.
 
 - Maximum planned loss per new trade: 0.5% of current account equity. The analysis API clamps the requested risk percentage to 0.5%.
 - Every new position requires a fresh, explicit user approval.
@@ -82,3 +82,10 @@ Never share your HFM password, one-time codes, card details or account security 
 
 The implementation plan for the user-approved HFM MT5 Expert Advisor workflow is documented in [`mt5/INTEGRATION_PLAN.md`](mt5/INTEGRATION_PLAN.md). Live execution remains disabled until HFM Kenya confirms the proposed AI-assisted EA workflow is permitted and the EA passes HFM demo-account validation. No MT5 execution bridge is currently deployed.
 HFM Trading Department has now confirmed in writing that custom EAs are supported on HFM MT5 Zero Spread accounts and that external HTTPS communication through MT5 WebRequest is permitted after URL whitelisting, subject to the restrictions and conditions in HFM's response. The first read-only EA scaffold is `mt5/FOREX_AI_ReadOnly_Connector.mq5`. It is diagnostic only and does not execute trades. See [`mt5/INTEGRATION_PLAN.md`](mt5/INTEGRATION_PLAN.md) for the staged implementation and safety gates. The HTTPS bridge and order execution are not yet implemented or deployed.
+
+
+## HFM MT4 integration
+
+The MT4 counterpart is documented in [mt4/INTEGRATION_PLAN.md](mt4/INTEGRATION_PLAN.md). The read-only MQL4 diagnostic EA is [mt4/FOREX_AI_MT4_ReadOnly_Connector.mq4](mt4/FOREX_AI_MT4_ReadOnly_Connector.mq4). It reports masked account identification, server, balance/equity/margin, open and pending orders, and current chart-symbol contract metadata. It contains no OrderSend, OrderModify, OrderClose or WebRequest calls.
+
+**Authorization boundary:** HFM's written confirmation supplied for this project explicitly covers MT5 Zero Spread custom EAs and MT5 WebRequest. It does not confirm MT4. Obtain separate written HFM confirmation for the intended MT4 account and workflow before implementing or enabling MT4 order execution. The MT4 scaffold is not yet compiled or demo-tested. No MT4 HTTPS bridge or live execution is implemented.
