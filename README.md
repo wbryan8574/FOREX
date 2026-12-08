@@ -76,3 +76,8 @@ The HFM account review endpoint validates and sanitises user-entered figures, th
 ## Safety and data integrity
 
 Never share your HFM password, one-time codes, card details or account security information with FOREX AI or in chat. Verify account figures and positions inside HFM before relying on any review. AI output is not a trade instruction, investment recommendation or guarantee of results.
+
+
+## HFM MT5 execution migration
+
+The implementation plan for the user-approved HFM MT5 Expert Advisor workflow is documented in [`mt5/INTEGRATION_PLAN.md`](mt5/INTEGRATION_PLAN.md). Live execution remains disabled until HFM Kenya confirms the proposed AI-assisted EA workflow is permitted and the EA passes HFM demo-account validation. No MT5 execution bridge is currently deployed.
