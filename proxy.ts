@@ -14,6 +14,11 @@ function matchesHash(token: string, storedHash: string) {
 }
 
 export default async function proxy(request: NextRequest) {
+  // MT4 machine-to-machine endpoints authenticate with one-time pairing codes
+  // or terminal bearer tokens. Do not redirect these requests to the browser
+  // sign-in page, which would return HTML to the MT4 WebRequest client.
+  if (request.nextUrl.pathname.startsWith("/api/mt4/")) return;
+
   if (request.headers.has("Next-Action")) return;
 
   const authResponse = await authMiddleware(request);
