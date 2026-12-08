@@ -31,7 +31,7 @@ async function askNvidia(model:string,system:string,payload:any,key:string){
  return body?.choices?.[0]?.message?.content || "";
 }
 export async function POST(request:NextRequest){
- const nvidiaKey = providerKey(request, "nvidia");
+ const nvidiaKey = await providerKey(request, "nvidia");
  if(!nvidiaKey)return NextResponse.json({detail:"Enter and save your NVIDIA API key in Settings → API Keys, or configure NVIDIA_API_KEY in Vercel."},{status:503});
  try{
   const body:any=await request.json();
