@@ -1,0 +1,314 @@
+//+------------------------------------------------------------------+
+//| FOREX AI MT4 Bridge EA                                            |
+//| HFM MT4 account telemetry + explicitly approved trade execution.  |
+//| No broker password is read, requested, or transmitted.           |
+//+------------------------------------------------------------------+
+#property strict
+#property version "2.00"
+#property description "FOREX AI MT4 HTTPS bridge. Execution disabled by default."
+
+input string ApiBaseUrl = "https://forex-ai-w-bryan-8574-2.vercel.app";
+input string PairingCode = "";
+input bool EnableExecution = false;
+input bool AllowLiveAccountExecution = false;
+input double MaxRiskPercent = 0.5;
+input int ReportIntervalSeconds = 30;
+input int MaxSpreadPoints = 40;
+input int SlippagePoints = 20;
+input int MagicNumber = 857412;
+input int HttpTimeoutMs = 12000;
+
+string TOKEN_FILE = "FOREX_AI_MT4_TOKEN.dat";
+string g_token = "";
+bool g_pairingOk = false;
+datetime g_lastHeartbeat = 0;
+
+string EscapeJson(string value)
+{
+   StringReplace(value, "\\", "\\\\");
+   StringReplace(value, "\"", "\\\"");
+   StringReplace(value, "\r", "");
+   StringReplace(value, "\n", "\\n");
+   return value;
+}
+
+string JsonString(string json, string key)
+{
+   string marker = "\"" + key + "\":";
+   int p = StringFind(json, marker);
+   if(p < 0) return "";
+   p += StringLen(marker);
+   while(p < StringLen(json) && (StringGetCharacter(json,p)==' ' || StringGetCharacter(json,p)=='\"')) p++;
+   int start = p;
+   bool escaped = false;
+   while(p < StringLen(json))
+   {
+      int c = StringGetCharacter(json,p);
+      if(c=='\"' && !escaped) break;
+      if(c=='\\' && !escaped) escaped = true; else escaped = false;
+      p++;
+   }
+   string out = StringSubstr(json,start,p-start);
+   StringReplace(out,"\\\"","\"");
+   StringReplace(out,"\\\\","\\");
+   return out;
+}
+
+double JsonNumber(string json, string key)
+{
+   string marker="\"" + key + "\":";
+   int p=StringFind(json,marker);
+   if(p<0) return 0;
+   p+=StringLen(marker);
+   while(p<StringLen(json) && StringGetCharacter(json,p)==' ') p++;
+   int e=p;
+   while(e<StringLen(json))
+   {
+      int c=StringGetCharacter(json,e);
+      if((c>='0'&&c<='9')||c=='-'||c=='.') e++; else break;
+   }
+   return StringToDouble(StringSubstr(json,p,e-p));
+}
+
+bool HttpRequest(string method,string path,string body,string &response,string bearer="")
+{
+   string url=ApiBaseUrl+path;
+   string headers="Accept: application/json\r\nContent-Type: application/json\r\n";
+   if(bearer!="") headers+="Authorization: Bearer "+bearer+"\r\n";
+   string requestId=IntegerToString((int)TimeLocal())+"-"+IntegerToString((int)GetTickCount())+"-"+IntegerToString(MathRand());
+   headers+="X-FOREX-Request-ID: "+requestId+"\r\n";
+   headers+="X-FOREX-Timestamp: "+IntegerToString((int)TimeGMT())+"000\r\n";
+   char data[],result[];
+   if(method=="GET") ArrayResize(data,0);
+   else
+   {
+      StringToCharArray(body,data,0,WHOLE_ARRAY,CP_UTF8);
+      if(ArraySize(data)>0) ArrayResize(data,ArraySize(data)-1);
+   }
+   string responseHeaders;
+   ResetLastError();
+   int status=WebRequest(method,url,headers,HttpTimeoutMs,data,result,responseHeaders);
+   if(status==-1)
+   {
+      Print("FOREX AI bridge HTTP error: ",GetLastError(),". Add the exact dashboard URL to MT4 WebRequest allowlist.");
+      return false;
+   }
+   response=CharArrayToString(result,0,-1,CP_UTF8);
+   if(status<200||status>=300)
+   {
+      Print("FOREX AI bridge returned HTTP ",status,": ",StringSubstr(response,0,400));
+      return false;
+   }
+   return true;
+}
+
+bool LoadToken()
+{
+   int h=FileOpen(TOKEN_FILE,FILE_READ|FILE_TXT|FILE_ANSI);
+   if(h==INVALID_HANDLE) return false;
+   g_token=FileReadString(h);
+   FileClose(h);
+   return (StringLen(g_token)>=32);
+}
+
+bool SaveToken(string token)
+{
+   int h=FileOpen(TOKEN_FILE,FILE_WRITE|FILE_TXT|FILE_ANSI);
+   if(h==INVALID_HANDLE) { Print("Cannot save local FOREX AI terminal token. Error ",GetLastError()); return false; }
+   FileWriteString(h,token);
+   FileFlush(h);
+   FileClose(h);
+   g_token=token;
+   return true;
+}
+
+bool PairTerminal()
+{
+   if(StringLen(PairingCode)<20)
+   {
+      Print("FOREX AI: no local terminal token and no valid one-time pairing code. Create a code in the dashboard first.");
+      return false;
+   }
+   string body="{"+
+      "\"pairingCode\":\""+EscapeJson(PairingCode)+"\","+
+      "\"accountNumber\":\""+IntegerToString(AccountNumber())+"\","+
+      "\"serverName\":\""+EscapeJson(AccountServer())+"\","+
+      "\"brokerCompany\":\""+EscapeJson(AccountCompany())+"\","+
+      "\"accountCurrency\":\""+EscapeJson(AccountCurrency())+"\"}";
+   string response;
+   if(!HttpRequest("POST","/api/mt4/pair/complete",body,response)) return false;
+   string token=JsonString(response,"terminalToken");
+   if(StringLen(token)<32) { Print("FOREX AI: pairing response did not contain a terminal token."); return false; }
+   if(!SaveToken(token)) return false;
+   Print("FOREX AI MT4 terminal paired. Token stored locally in MQL4/Files. Remove the PairingCode input after pairing.");
+   return true;
+}
+
+string PositionsJson()
+{
+   string json="[";
+   bool first=true;
+   for(int i=0;i<OrdersTotal();i++)
+   {
+      if(!OrderSelect(i,SELECT_BY_POS,MODE_TRADES)) continue;
+      if(!first) json+=",";
+      first=false;
+      string type="OTHER";
+      if(OrderType()==OP_BUY) type="BUY";
+      if(OrderType()==OP_SELL) type="SELL";
+      if(OrderType()==OP_BUYLIMIT) type="BUY_LIMIT";
+      if(OrderType()==OP_SELLLIMIT) type="SELL_LIMIT";
+      if(OrderType()==OP_BUYSTOP) type="BUY_STOP";
+      if(OrderType()==OP_SELLSTOP) type="SELL_STOP";
+      json+="{"+
+         "\"ticket\":"+IntegerToString(OrderTicket())+","+
+         "\"symbol\":\""+EscapeJson(OrderSymbol())+"\","+
+         "\"type\":\""+type+"\","+
+         "\"lots\":"+DoubleToString(OrderLots(),2)+","+
+         "\"openPrice\":"+DoubleToString(OrderOpenPrice(),Digits)+","+
+         "\"stopLoss\":"+DoubleToString(OrderStopLoss(),Digits)+","+
+         "\"takeProfit\":"+DoubleToString(OrderTakeProfit(),Digits)+","+
+         "\"profit\":"+DoubleToString(OrderProfit()+OrderSwap()+OrderCommission(),2)+"}";
+      if(StringLen(json)>90000) break;
+   }
+   return json+"]";
+}
+
+bool SendHeartbeat()
+{
+   string symbol=Symbol();
+   double margin=AccountMargin();
+   double marginLevel=margin>0?(AccountEquity()/margin)*100.0:0.0;
+   string snapshot="{"+
+      "\"connected\":"+ (IsConnected()?"true":"false")+","+
+      "\"tradeAllowed\":"+ (IsTradeAllowed()?"true":"false")+","+
+      "\"expertEnabled\":"+ (IsExpertEnabled()?"true":"false")+","+
+      "\"balance\":"+DoubleToString(AccountBalance(),2)+","+
+      "\"equity\":"+DoubleToString(AccountEquity(),2)+","+
+      "\"margin\":"+DoubleToString(margin,2)+","+
+      "\"freeMargin\":"+DoubleToString(AccountFreeMargin(),2)+","+
+      "\"marginLevel\":"+DoubleToString(marginLevel,2)+","+
+      "\"symbol\":\""+EscapeJson(symbol)+"\","+
+      "\"bid\":"+DoubleToString(MarketInfo(symbol,MODE_BID),Digits)+","+
+      "\"ask\":"+DoubleToString(MarketInfo(symbol,MODE_ASK),Digits)+","+
+      "\"spreadPoints\":"+DoubleToString(MarketInfo(symbol,MODE_SPREAD),1)+","+
+      "\"digits\":"+IntegerToString(Digits)+","+
+      "\"leverage\":"+IntegerToString(AccountLeverage())+","+
+      "\"positions\":"+PositionsJson()+"}";
+   string body="{\"account\":{\"accountNumber\":\""+IntegerToString(AccountNumber())+
+      "\",\"serverName\":\""+EscapeJson(AccountServer())+
+      "\",\"brokerCompany\":\""+EscapeJson(AccountCompany())+
+      "\"},\"snapshot\":"+snapshot+"}";
+   string response;
+   bool ok=HttpRequest("POST","/api/mt4/heartbeat",body,response,g_token);
+   if(ok) { g_lastHeartbeat=TimeCurrent(); Print("FOREX AI MT4 heartbeat accepted."); }
+   return ok;
+}
+
+bool HasCommandAlready(string commandId)
+{
+   string marker="FXAI:"+commandId;
+   for(int i=OrdersTotal()-1;i>=0;i--)
+   {
+      if(OrderSelect(i,SELECT_BY_POS,MODE_TRADES) && OrderMagicNumber()==MagicNumber && StringFind(OrderComment(),marker)>=0) return true;
+   }
+   for(int j=OrdersHistoryTotal()-1;j>=0;j--)
+   {
+      if(OrderSelect(j,SELECT_BY_POS,MODE_HISTORY) && OrderMagicNumber()==MagicNumber && StringFind(OrderComment(),marker)>=0) return true;
+   }
+   return false;
+}
+
+void Acknowledge(string commandId,string status,int ticket,string message)
+{
+   string body="{\"commandId\":\""+EscapeJson(commandId)+"\",\"status\":\""+status+
+      "\",\"ticket\":"+IntegerToString(ticket)+",\"message\":\""+EscapeJson(message)+"\"}";
+   string response;
+   HttpRequest("POST","/api/mt4/commands/ack",body,response,g_token);
+}
+
+void PollApprovedCommand()
+{
+   string response;
+   if(!HttpRequest("GET","/api/mt4/commands/poll","",response,g_token)) return;
+   int p=StringFind(response,"\"command\":");
+   if(p<0 || StringFind(response,"\"command\":null")>=0) return;
+   string cmd=StringSubstr(response,p);
+   string id=JsonString(cmd,"id");
+   string symbol=JsonString(cmd,"symbol");
+   string side=JsonString(cmd,"side");
+   double lots=JsonNumber(cmd,"lots");
+   double sl=JsonNumber(cmd,"stop_loss");
+   double tp=JsonNumber(cmd,"take_profit");
+   double maxEntry=JsonNumber(cmd,"max_entry_price");
+   double approvedRisk=JsonNumber(cmd,"planned_risk_cash");
+   double approvedEquity=JsonNumber(cmd,"equity_at_approval");
+   if(id==""||symbol==""||lots<=0||sl<=0||tp<=0||maxEntry<=0) return;
+
+   if(!EnableExecution) { Print("FOREX AI: approved instruction ",id," is queued, but EA execution is disabled."); return; }
+   if(IsDemo()==false && !AllowLiveAccountExecution) { Acknowledge(id,"rejected",0,"Live-account execution is disabled in EA inputs."); return; }
+   if(!IsTradeAllowed()||!IsConnected()||!IsExpertEnabled()) { Acknowledge(id,"rejected",0,"Terminal trading permission or connection unavailable."); return; }
+   if(HasCommandAlready(id)) { Acknowledge(id,"rejected",0,"Duplicate command prevented."); return; }
+   if(side!="BUY"&&side!="SELL") { Acknowledge(id,"rejected",0,"Unsupported order side."); return; }
+   if(!MarketInfo(symbol,MODE_TRADEALLOWED)) { Acknowledge(id,"rejected",0,"Broker does not allow trading this symbol."); return; }
+
+   int digits=(int)MarketInfo(symbol,MODE_DIGITS);
+   double point=MarketInfo(symbol,MODE_POINT);
+   double bid=MarketInfo(symbol,MODE_BID), ask=MarketInfo(symbol,MODE_ASK);
+   double spread=MarketInfo(symbol,MODE_SPREAD);
+   double tickSize=MarketInfo(symbol,MODE_TICKSIZE);
+   double tickValue=MarketInfo(symbol,MODE_TICKVALUE);
+   double minLot=MarketInfo(symbol,MODE_MINLOT), maxLot=MarketInfo(symbol,MODE_MAXLOT), lotStep=MarketInfo(symbol,MODE_LOTSTEP);
+   int stopLevel=(int)MarketInfo(symbol,MODE_STOPLEVEL);
+   int type=(side=="BUY"?OP_BUY:OP_SELL);
+   double price=(side=="BUY"?ask:bid);
+   if(price<=0||point<=0||tickSize<=0||tickValue<=0||lotStep<=0) { Acknowledge(id,"rejected",0,"Invalid broker quote or contract metadata."); return; }
+   if(spread>MaxSpreadPoints) { Acknowledge(id,"rejected",0,"Spread exceeds the EA limit."); return; }
+   if(side=="BUY" && (price>maxEntry || sl>=price || tp<=price)) { Acknowledge(id,"rejected",0,"BUY quote moved outside approved entry or invalid SL/TP."); return; }
+   if(side=="SELL" && (price<maxEntry || sl<=price || tp>=price)) { Acknowledge(id,"rejected",0,"SELL quote moved outside approved entry or invalid SL/TP."); return; }
+   if(lots<minLot||lots>maxLot||MathAbs(lots/lotStep-MathRound(lots/lotStep))>0.0001) { Acknowledge(id,"rejected",0,"Lot size violates broker min/max/step."); return; }
+   if(MathAbs(price-sl)<stopLevel*point||MathAbs(price-tp)<stopLevel*point) { Acknowledge(id,"rejected",0,"Stop-loss or take-profit violates broker stop level."); return; }
+   double riskPerLot=MathAbs(price-sl)/tickSize*tickValue;
+   double actualRisk=riskPerLot*lots;
+   double equity=AccountEquity();
+   if(equity<=0||actualRisk>equity*MaxRiskPercent/100.0+0.000001||actualRisk>approvedRisk*1.02||MathAbs(equity-approvedEquity)>approvedEquity*0.01)
+   { Acknowledge(id,"rejected",0,"Live risk/equity check exceeds approved limits."); return; }
+   double freeAfter=AccountFreeMarginCheck(symbol,type,lots);
+   if(freeAfter<=0) { Acknowledge(id,"rejected",0,"Insufficient free margin."); return; }
+
+   string comment="FXAI:"+id;
+   int ticket=OrderSend(symbol,type,lots,NormalizeDouble(price,digits),SlippagePoints,
+      NormalizeDouble(sl,digits),NormalizeDouble(tp,digits),comment,MagicNumber,0,clrNONE);
+   if(ticket<0) { int err=GetLastError(); Acknowledge(id,"rejected",0,"OrderSend failed. MT4 error "+IntegerToString(err)); ResetLastError(); return; }
+   if(!OrderSelect(ticket,SELECT_BY_TICKET))
+   { Acknowledge(id,"rejected",ticket,"Order opened but could not be selected for protection verification. Check terminal immediately."); return; }
+   if(OrderStopLoss()<=0||OrderTakeProfit()<=0)
+   { Acknowledge(id,"rejected",ticket,"CRITICAL: broker order lacks verified SL/TP. Check and close manually immediately."); return; }
+   Acknowledge(id,"executed",ticket,"Broker accepted order with verified SL and TP. Planned risk is not guaranteed.");
+   Print("FOREX AI: approved order executed. Ticket=",ticket," command=",id);
+}
+
+int OnInit()
+{
+   if(IsTesting()) { Print("FOREX AI bridge requires a live demo terminal; WebRequest is unavailable in Strategy Tester."); return INIT_FAILED; }
+   if(ReportIntervalSeconds<10||MaxRiskPercent<=0||MaxRiskPercent>0.5) { Print("Invalid polling interval or risk cap. Maximum allowed is 0.5%."); return INIT_PARAMETERS_INCORRECT; }
+   MathSrand((int)TimeLocal());
+   if(!LoadToken()) g_pairingOk=PairTerminal(); else g_pairingOk=true;
+   if(!g_pairingOk) { Print("FOREX AI bridge not paired. Create a pairing code in the dashboard and enter it in PairingCode."); return INIT_FAILED; }
+   EventSetTimer(ReportIntervalSeconds);
+   SendHeartbeat();
+   return INIT_SUCCEEDED;
+}
+
+void OnDeinit(const int reason) { EventKillTimer(); Comment(""); }
+
+void OnTimer()
+{
+   if(g_token=="") return;
+   SendHeartbeat();
+   if(EnableExecution) PollApprovedCommand();
+   Comment("FOREX AI MT4 BRIDGE\nConnected: ",IsConnected()?"YES":"NO",
+      "\nAccount: ",AccountCompany()," / ",AccountServer(),
+      "\nExecution: ",EnableExecution?"ENABLED":"DISABLED",
+      "\nMax planned risk: ",DoubleToString(MaxRiskPercent,2),"%");
+}
