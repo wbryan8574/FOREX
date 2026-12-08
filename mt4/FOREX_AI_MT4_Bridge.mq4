@@ -248,18 +248,21 @@ void PollApprovedCommand()
    if(!EnableExecution) { Print("FOREX AI: approved instruction ",id," is queued, but EA execution is disabled."); return; }
    if(IsDemo()==false && !AllowLiveAccountExecution) { Acknowledge(id,"rejected",0,"Live-account execution is disabled in EA inputs."); return; }
    if(!IsTradeAllowed()||!IsConnected()||!IsExpertEnabled()) { Acknowledge(id,"rejected",0,"Terminal trading permission or connection unavailable."); return; }
-   int existingTicket=FindCommandTicket(id);\n   if(existingTicket>0) { Acknowledge(id,"executed",existingTicket,"Previously executed command detected; duplicate submission prevented."); return; }
+   int existingTicket=FindCommandTicket(id);
+   if(existingTicket>0) { Acknowledge(id,"executed",existingTicket,"Previously executed command detected; duplicate submission prevented."); return; }
    if(side!="BUY"&&side!="SELL") { Acknowledge(id,"rejected",0,"Unsupported order side."); return; }
    if(!MarketInfo(symbol,MODE_TRADEALLOWED)) { Acknowledge(id,"rejected",0,"Broker does not allow trading this symbol."); return; }
 
    int digits=(int)MarketInfo(symbol,MODE_DIGITS);
    double point=MarketInfo(symbol,MODE_POINT);
    double bid=MarketInfo(symbol,MODE_BID), ask=MarketInfo(symbol,MODE_ASK);
+   datetime quoteTime=(datetime)MarketInfo(symbol,MODE_TIME);
    double spread=MarketInfo(symbol,MODE_SPREAD);
    double tickSize=MarketInfo(symbol,MODE_TICKSIZE)*point;
    double tickValue=MarketInfo(symbol,MODE_TICKVALUE);
    double minLot=MarketInfo(symbol,MODE_MINLOT), maxLot=MarketInfo(symbol,MODE_MAXLOT), lotStep=MarketInfo(symbol,MODE_LOTSTEP);
-   int stopLevel=(int)MarketInfo(symbol,MODE_STOPLEVEL);\n   int freezeLevel=(int)MarketInfo(symbol,MODE_FREEZELEVEL);
+   int stopLevel=(int)MarketInfo(symbol,MODE_STOPLEVEL);
+   int freezeLevel=(int)MarketInfo(symbol,MODE_FREEZELEVEL);
    int type=(side=="BUY"?OP_BUY:OP_SELL);
    double price=(side=="BUY"?ask:bid);
    if(price<=0||point<=0||tickSize<=0||tickValue<=0||lotStep<=0||quoteTime<=0||TimeCurrent()-quoteTime>30) { Acknowledge(id,"rejected",0,"Invalid broker quote or contract metadata."); return; }
@@ -283,7 +286,13 @@ void PollApprovedCommand()
    if(!OrderSelect(ticket,SELECT_BY_TICKET))
    { Acknowledge(id,"rejected",ticket,"Order opened but could not be selected for protection verification. Check terminal immediately."); return; }
    if(OrderStopLoss()<=0||OrderTakeProfit()<=0)
-   { Acknowledge(id,"rejected",ticket,"CRITICAL: broker order lacks verified SL/TP. Check and close manually immediately."); return; }
+   {
+      double closePrice=(OrderType()==OP_BUY?MarketInfo(symbol,MODE_BID):MarketInfo(symbol,MODE_ASK));
+      bool closed=OrderClose(ticket,OrderLots(),closePrice,SlippagePoints,clrNONE);
+      if(closed) Acknowledge(id,"rejected",ticket,"Broker did not retain protective SL/TP. Position was immediately closed.");
+      else Acknowledge(id,"rejected",ticket,"CRITICAL: broker order lacks verified SL/TP and automatic close failed. Check terminal immediately. Close error "+IntegerToString(GetLastError()));
+      return;
+   }
    Acknowledge(id,"executed",ticket,"Broker accepted order with verified SL and TP. Planned risk is not guaranteed.");
    Print("FOREX AI: approved order executed. Ticket=",ticket," command=",id);
 }
