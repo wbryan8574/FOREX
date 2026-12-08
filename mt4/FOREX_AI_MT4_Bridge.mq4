@@ -22,6 +22,7 @@ string TOKEN_FILE = "FOREX_AI_MT4_TOKEN.dat";
 string g_token = "";
 bool g_pairingOk = false;
 datetime g_lastHeartbeat = 0;
+int g_serverUtcOffset = 0;
 
 string EscapeJson(string value)
 {
@@ -207,7 +208,7 @@ bool SendHeartbeat()
 
 int FindCommandTicket(string commandId)
 {
-   string marker="FXAI:"+commandId;
+   string marker="FXAI:"+StringSubstr(commandId,0,24);
    for(int i=OrdersTotal()-1;i>=0;i--)
    {
       if(OrderSelect(i,SELECT_BY_POS,MODE_TRADES) && OrderMagicNumber()==MagicNumber && StringFind(OrderComment(),marker)>=0) return OrderTicket();
@@ -265,7 +266,8 @@ void PollApprovedCommand()
    int freezeLevel=(int)MarketInfo(symbol,MODE_FREEZELEVEL);
    int type=(side=="BUY"?OP_BUY:OP_SELL);
    double price=(side=="BUY"?ask:bid);
-   if(price<=0||point<=0||tickSize<=0||tickValue<=0||lotStep<=0||quoteTime<=0||TimeCurrent()-quoteTime>30) { Acknowledge(id,"rejected",0,"Invalid broker quote or contract metadata."); return; }
+   int quoteAge=(int)(TimeGMT()+g_serverUtcOffset-quoteTime);
+   if(price<=0||point<=0||tickSize<=0||tickValue<=0||lotStep<=0||quoteTime<=0||quoteAge<0||quoteAge>30) { Acknowledge(id,"rejected",0,"Invalid broker quote or contract metadata."); return; }
    if(spread>MaxSpreadPoints) { Acknowledge(id,"rejected",0,"Spread exceeds the EA limit."); return; }
    if(side=="BUY" && (price>maxEntry || sl>=price || tp<=price)) { Acknowledge(id,"rejected",0,"BUY quote moved outside approved entry or invalid SL/TP."); return; }
    if(side=="SELL" && (price<maxEntry || sl<=price || tp>=price)) { Acknowledge(id,"rejected",0,"SELL quote moved outside approved entry or invalid SL/TP."); return; }
@@ -279,7 +281,7 @@ void PollApprovedCommand()
    double freeAfter=AccountFreeMarginCheck(symbol,type,lots);
    if(freeAfter<=0) { Acknowledge(id,"rejected",0,"Insufficient free margin."); return; }
 
-   string comment="FXAI:"+id;
+   string comment="FXAI:"+StringSubstr(id,0,24);
    int ticket=OrderSend(symbol,type,lots,NormalizeDouble(price,digits),SlippagePoints,
       NormalizeDouble(sl,digits),NormalizeDouble(tp,digits),comment,MagicNumber,0,clrNONE);
    if(ticket<0) { int err=GetLastError(); Acknowledge(id,"rejected",0,"OrderSend failed. MT4 error "+IntegerToString(err)); ResetLastError(); return; }
@@ -302,6 +304,7 @@ int OnInit()
    if(IsTesting()) { Print("FOREX AI bridge requires a live demo terminal; WebRequest is unavailable in Strategy Tester."); return INIT_FAILED; }
    if(ReportIntervalSeconds<10||MaxRiskPercent<=0||MaxRiskPercent>0.5) { Print("Invalid polling interval or risk cap. Maximum allowed is 0.5%."); return INIT_PARAMETERS_INCORRECT; }
    MathSrand((int)TimeLocal());
+   g_serverUtcOffset=(int)(TimeCurrent()-TimeGMT());
    if(!LoadToken()) g_pairingOk=PairTerminal(); else g_pairingOk=true;
    if(!g_pairingOk) { Print("FOREX AI bridge not paired. Create a pairing code in the dashboard and enter it in PairingCode."); return INIT_FAILED; }
    EventSetTimer(ReportIntervalSeconds);
