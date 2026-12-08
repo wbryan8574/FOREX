@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "FOREX AI Desktop",
+  "short_name": "FOREX AI",
+  "description": "Private FX market intelligence workspace",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "window-controls-overlay"],
+  "background_color": "#090e17",
+  "theme_color": "#090e17",
+  "icons": [
+    { "src": "/icons/forex-ai.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
