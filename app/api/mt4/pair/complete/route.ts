@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import { NextResponse } from "next/server";
 
@@ -18,14 +18,22 @@ export async function POST(request:Request) {
   if (code.length < 20 || accountNumber.length < 1 || accountNumber.length > 32 || serverName.length < 1 || serverName.length > 160 || brokerCompany.length < 1 || brokerCompany.length > 120 || !/^[A-Z]{3,8}$/.test(currency)) return NextResponse.json({error:"Pairing details are invalid."},{status:400});
   try {
     const sql = db();
-    const terminalToken = randomBytes(32).toString("base64url");
+    const tokenSecret = process.env.NEON_AUTH_COOKIE_SECRET;
+    if (!tokenSecret) throw new Error("MT4 token signing secret is unavailable.");
+    // Deterministic per one-time challenge: safe retries return the same token
+    // if MT4 received a successful response incompletely or the connection dropped.
+    // The token is bound to the challenge, and the DB unique constraint prevents
+    // the same challenge from registering a second broker account.
+    const terminalToken = createHmac("sha256", tokenSecret)
+      .update("forex-ai-mt4-terminal-v1:" + hash(code))
+      .digest("base64url");
     // A fresh, owner-authorized one-time challenge may rotate the token for the
     // same broker account. It cannot take over an account owned by another user.
     const rows = await sql`
       WITH consumed AS (
         UPDATE forex_private.mt4_pairing_challenges
-        SET consumed_at=now()
-        WHERE challenge_hash=${hash(code)} AND platform='MT4' AND consumed_at IS NULL AND expires_at>now()
+        SET consumed_at=COALESCE(consumed_at,now())
+        WHERE challenge_hash=${hash(code)} AND platform='MT4' AND expires_at>now()
         RETURNING user_id,terminal_label
       ), upserted AS (
         INSERT INTO forex_private.mt4_terminals
