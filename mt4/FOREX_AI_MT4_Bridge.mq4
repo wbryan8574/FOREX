@@ -336,13 +336,17 @@ int OnInit()
       g_pairingOk=PairTerminal();
    }
 
+   // Keep the EA loaded while pairing is pending. INIT_FAILED makes MT4
+   // unload the EA and prevents timer-based retries.
+   EventSetTimer(ReportIntervalSeconds);
    if(!g_pairingOk)
    {
-      Print("FOREX AI bridge not connected. Check the WebRequest allowlist, dashboard URL, pairing code, and Experts log.");
-      return INIT_FAILED;
+      Print("FOREX AI: NOT PAIRED. EA will stay attached and retry. Check WebRequest permission and enter a fresh dashboard pairing code in PairingCode.");
+      Comment("FOREX AI MT4 BRIDGE\nStatus: WAITING FOR PAIRING\nExecution: DISABLED\nEnter a fresh PairingCode in EA Inputs, then click OK.");
+      return INIT_SUCCEEDED;
    }
-   EventSetTimer(ReportIntervalSeconds);
    SendHeartbeat();
+   Comment("FOREX AI MT4 BRIDGE\nStatus: CONNECTING\nExecution: DISABLED");
    return INIT_SUCCEEDED;
 }
 
@@ -350,11 +354,38 @@ void OnDeinit(const int reason) { EventKillTimer(); Comment(""); }
 
 void OnTimer()
 {
-   if(g_token=="") return;
-   SendHeartbeat();
-   if(EnableExecution) PollApprovedCommand();
-   Comment("FOREX AI MT4 BRIDGE\nConnected: ",IsConnected()?"YES":"NO",
+   // Retry pairing while attached. No command polling occurs without a token.
+   if(g_token=="")
+   {
+      if(StringLen(PairingCode)>=20)
+      {
+         Print("FOREX AI: retrying one-time terminal pairing...");
+         g_pairingOk=PairTerminal();
+         if(g_pairingOk) SendHeartbeat();
+      }
+      Comment("FOREX AI MT4 BRIDGE\nStatus: ",g_pairingOk?"CONNECTING":"WAITING FOR PAIRING",
+         "\nTerminal: ",AccountCompany()," / ",AccountServer(),
+         "\nExecution: DISABLED");
+      return;
+   }
+
+   bool heartbeatOk=SendHeartbeat();
+   if(!heartbeatOk && g_lastHttpStatus==401)
+   {
+      Print("FOREX AI: server rejected the saved token. Clearing it and attempting re-pair.");
+      FileDelete(TOKEN_FILE);
+      g_token="";
+      g_pairingOk=false;
+      if(StringLen(PairingCode)>=20)
+      {
+         g_pairingOk=PairTerminal();
+         if(g_pairingOk) heartbeatOk=SendHeartbeat();
+      }
+   }
+   if(heartbeatOk && EnableExecution) PollApprovedCommand();
+   Comment("FOREX AI MT4 BRIDGE\nConnected: ",heartbeatOk?"YES":"NO",
       "\nAccount: ",AccountCompany()," / ",AccountServer(),
+      "\nPairing: ",g_pairingOk?"PAIRED":"WAITING",
       "\nExecution: ",EnableExecution?"ENABLED":"DISABLED",
       "\nMax planned risk: ",DoubleToString(MaxRiskPercent,2),"%");
 }
