@@ -3,8 +3,8 @@ import { NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const revalidate = 300;
 export async function GET(request: Request) {
-  const key = providerKey(request, "twelveData");
-  if (!key) return NextResponse.json({detail:"TWELVE_DATA_API_KEY is missing from Vercel environment variables."},{status:503});
+  const key = await providerKey(request, "twelveData");
+  if (!key) return NextResponse.json({detail:"Twelve Data API key is not saved. Open Settings to add it."},{status:503});
   try {
     const response = await fetch("https://api.twelvedata.com/forex_pairs?format=JSON", {
       headers: { Authorization: "apikey " + key }, next: { revalidate: 300 }
