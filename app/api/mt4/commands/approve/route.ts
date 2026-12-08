@@ -5,6 +5,7 @@ export const runtime="nodejs"; export const dynamic="force-dynamic";
 const ALLOWED_EMAIL="bry.waf@gmail.com";
 function db(){if(!process.env.DATABASE_URL)throw new Error("Neon database is unavailable.");return neon(process.env.DATABASE_URL);}
 export async function POST(request:Request){
+ if(process.env.MT4_EXECUTION_ENABLED!=="true"||process.env.ECONOMIC_CALENDAR_VERIFIED!=="true")return NextResponse.json({error:"MT4 execution is fail-closed. Enable only after verified economic-calendar integration and completed demo validation."},{status:423});
  const {data}=await auth.getSession(); if(!data?.user||data.user.email?.toLowerCase()!==ALLOWED_EMAIL)return NextResponse.json({error:"Not authorised."},{status:403});
  const b=await request.json().catch(()=>null);
  if(!b||b.approved!==true||typeof b.terminalId!=="string"||typeof b.symbol!=="string"||!["BUY","SELL"].includes(b.side)||!["lots","stopLoss","takeProfit","maxEntryPrice","plannedRiskCash"].every(k=>Number.isFinite(Number(b[k]))&&Number(b[k])>0))return NextResponse.json({error:"A complete, explicitly approved trade proposal is required."},{status:400});
