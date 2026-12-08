@@ -84,6 +84,10 @@ The implementation plan for the user-approved HFM MT5 Expert Advisor workflow is
 HFM Trading Department has now confirmed in writing that custom EAs are supported on HFM MT5 Zero Spread accounts and that external HTTPS communication through MT5 WebRequest is permitted after URL whitelisting, subject to the restrictions and conditions in HFM's response. The first read-only EA scaffold is `mt5/FOREX_AI_ReadOnly_Connector.mq5`. It is diagnostic only and does not execute trades. See [`mt5/INTEGRATION_PLAN.md`](mt5/INTEGRATION_PLAN.md) for the staged implementation and safety gates. The HTTPS bridge and order execution are not yet implemented or deployed.
 
 
+## Google sign-in and MT4 account ownership
+
+The dashboard is being protected with Google sign-in using Neon Managed Better Auth. The MT4 pairing owner is derived exclusively from the verified server-side auth session. Pairing challenges, terminals and audit actors reference the authenticated Neon user UUID in PostgreSQL, and each broker/platform/account identity can be paired to one owner only. Users can view or revoke only terminals owned by their signed-in account. Production Google OAuth requires an application-owned Google OAuth client; Neon's shared Google credentials are limited to development and pre-production.
+
 ## HFM MT4 integration
 
 The MT4 counterpart is documented in [mt4/INTEGRATION_PLAN.md](mt4/INTEGRATION_PLAN.md). The read-only MQL4 diagnostic EA is [mt4/FOREX_AI_MT4_ReadOnly_Connector.mq4](mt4/FOREX_AI_MT4_ReadOnly_Connector.mq4). It reports masked account identification, server, balance/equity/margin, open and pending orders, and current chart-symbol contract metadata. It contains no OrderSend, OrderModify, OrderClose or WebRequest calls.
