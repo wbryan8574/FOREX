@@ -93,3 +93,10 @@ The dashboard is being protected with Google sign-in using Neon Managed Better A
 The MT4 counterpart is documented in [mt4/INTEGRATION_PLAN.md](mt4/INTEGRATION_PLAN.md). The read-only MQL4 diagnostic EA is [mt4/FOREX_AI_MT4_ReadOnly_Connector.mq4](mt4/FOREX_AI_MT4_ReadOnly_Connector.mq4). It reports masked account identification, server, balance/equity/margin, open and pending orders, and current chart-symbol contract metadata. It contains no OrderSend, OrderModify, OrderClose or WebRequest calls.
 
 **Authorization status:** HFM Trading Department has now confirmed in writing that custom MQL4 EAs are supported on HFM MT4 Zero Spread accounts, and that external HTTPS communication through MT4 WebRequest is permitted after URL whitelisting. HFM also permits externally generated ideas that the account holder manually approves before execution, subject to its restrictions. The MT4 scaffold is not yet compiled or demo-tested. No MT4 HTTPS bridge or live execution is implemented. See mt4/BRIDGE_SECURITY_DESIGN.md for the next secure integration milestone.
+
+
+## FOREX AI Desktop for Windows
+
+FOREX AI can be installed as a desktop-style app from Microsoft Edge or Google Chrome. Open the deployed FOREX AI site, choose **Install on PC** in the top bar, and confirm installation. If the browser does not show the install prompt, open its menu and choose **Apps → Install this site as an app** (Edge) or **Install page as app** (Chrome). Windows adds a FOREX AI icon and a Start menu entry, and the app opens in its own window.
+
+Provider API keys entered in **Settings → Provider API keys** are encrypted with AES-256-GCM and stored against the authenticated account in the private Neon database. The encryption key is held only in the server environment as `PROVIDER_CREDENTIALS_ENCRYPTION_KEY`. Saved keys are not returned to the browser; the server retrieves them when provider requests are made. Do not commit provider keys or the encryption key to this repository.
