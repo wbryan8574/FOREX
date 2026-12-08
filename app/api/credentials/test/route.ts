@@ -46,7 +46,7 @@ async function twelveDataRequest(path: string, key: string, params: Record<strin
 }
 
 async function testTwelveData(key: string) {
-  const catalogue = await twelveDataRequest("/forex_pairs", key);
+  const catalogue = await twelveDataRequest("/forex_pairs", key, { format: "JSON" });
   const pairs = Array.isArray(catalogue?.data) ? catalogue.data : Array.isArray(catalogue) ? catalogue : [];
   if (!pairs.length) throw new Error("Twelve Data returned no forex pairs in its catalogue.");
 
@@ -57,7 +57,7 @@ async function testTwelveData(key: string) {
 
   const candles = await twelveDataRequest("/time_series", key, {
     symbol: "EUR/USD",
-    interval: "1min",
+    interval: "1h",
     outputsize: "2",
     format: "JSON"
   });
