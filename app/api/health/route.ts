@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { providerKey } from "../../../lib/provider-keys";
 export const runtime = "nodejs";
 export async function GET(request: NextRequest) {
-  const marketData = Boolean(providerKey(request, "twelveData"));
-  const nvidia = Boolean(providerKey(request, "nvidia"));
+  const [marketData, nvidia] = await Promise.all([providerKey(request, "twelveData"), providerKey(request, "nvidia")]);
   return NextResponse.json({
     status: "ok",
     api: "FOREX AI server routes",
