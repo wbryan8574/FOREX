@@ -20,10 +20,13 @@ async function readResponse(response: Response) {
   }
 }
 
-async function testTwelveData(key: string) {
+async function twelveDataRequest(path: string, key: string, params: Record<string, string> = {}) {
+  const url = new URL(TWELVE_DATA_BASE_URL + path);
+  for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
+
   let response: Response;
   try {
-    response = await fetch(TWELVE_DATA_BASE_URL + "/forex_pairs", {
+    response = await fetch(url.toString(), {
       method: "GET",
       headers: { Authorization: "apikey " + key, Accept: "application/json" },
       cache: "no-store",
@@ -31,27 +34,45 @@ async function testTwelveData(key: string) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Network request failed.";
-    throw new Error(message.includes("timeout") ? "Twelve Data timed out after 20 seconds." : "Twelve Data could not be reached: " + message);
+    throw new Error(message.toLowerCase().includes("timeout") ? "Twelve Data timed out while requesting " + path + "." : "Twelve Data could not be reached: " + message);
   }
 
   const data = await readResponse(response);
   if (!response.ok || data?.status === "error" || data?.code) {
-    const detail = data?.message || data?.message?.[0] || "Provider returned HTTP " + response.status + ".";
-    throw new Error("Twelve Data: " + detail);
+    const detail = typeof data?.message === "string" ? data.message : "Provider returned HTTP " + response.status + ".";
+    throw new Error("Twelve Data " + path + ": " + detail);
+  }
+  return data;
+}
+
+async function testTwelveData(key: string) {
+  const catalogue = await twelveDataRequest("/forex_pairs", key);
+  const pairs = Array.isArray(catalogue?.data) ? catalogue.data : Array.isArray(catalogue) ? catalogue : [];
+  if (!pairs.length) throw new Error("Twelve Data returned no forex pairs in its catalogue.");
+
+  const quote = await twelveDataRequest("/price", key, { symbol: "EUR/USD" });
+  if (quote?.price === undefined || quote?.price === null) {
+    throw new Error("Twelve Data catalogue works, but the EUR/USD live-price endpoint returned no price.");
   }
 
-  const pairs = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
-  if (!pairs.length) {
-    throw new Error("Twelve Data responded, but its forex-pairs catalogue was empty or unavailable.");
+  const candles = await twelveDataRequest("/time_series", key, {
+    symbol: "EUR/USD",
+    interval: "1min",
+    outputsize: "2",
+    format: "JSON"
+  });
+  const values = Array.isArray(candles?.values) ? candles.values : [];
+  if (values.length < 1 || !values[0]?.open || !values[0]?.high || !values[0]?.low || !values[0]?.close) {
+    throw new Error("Twelve Data catalogue and live quote work, but the EUR/USD OHLC candles endpoint returned incomplete data.");
   }
 
-  return pairs.length;
+  return { pairCount: pairs.length, quote: String(quote.price), candleCount: values.length };
 }
 
 async function testNvidiaModel(baseUrl: string, key: string, model: string) {
   let response: Response;
   try {
-    response = await fetch(baseUrl.replace(/\\/+$/, "") + "/chat/completions", {
+    response = await fetch(baseUrl.replace(/\/+$/, "") + "/chat/completions", {
       method: "POST",
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -65,7 +86,7 @@ async function testNvidiaModel(baseUrl: string, key: string, model: string) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Network request failed.";
-    throw new Error(message.includes("timeout") ? model + " timed out after 25 seconds." : model + " could not be reached: " + message);
+    throw new Error(message.toLowerCase().includes("timeout") ? model + " timed out after 25 seconds." : model + " could not be reached: " + message);
   }
 
   const data = await readResponse(response);
@@ -92,7 +113,7 @@ export async function POST(request: NextRequest) {
     }
 
     const suppliedKey = typeof body?.key === "string" ? body.key.trim() : "";
-    if (suppliedKey.length > 500 || /[\\r\\n]/.test(suppliedKey)) {
+    if (suppliedKey.length > 500 || suppliedKey.includes("\r") || suppliedKey.includes("\n")) {
       return NextResponse.json({ ok: false, detail: "The API key format is invalid." }, { status: 400 });
     }
 
@@ -104,11 +125,11 @@ export async function POST(request: NextRequest) {
     }
 
     if (provider === "twelveData") {
-      const pairCount = await testTwelveData(key);
+      const result = await testTwelveData(key);
       return NextResponse.json({
         ok: true,
         provider: "Twelve Data",
-        detail: "Connected. Twelve Data returned its forex-pairs catalogue (" + pairCount + " pairs)."
+        detail: "Connected. Forex catalogue: " + result.pairCount + " pairs. EUR/USD live price: " + result.quote + ". OHLC candles: " + result.candleCount + " returned."
       }, { headers: { "Cache-Control": "no-store" } });
     }
 
