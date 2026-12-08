@@ -96,3 +96,17 @@ Do not conceal the EA's identity, logic, origin or communication path. Do not us
 - There is no MT5 EA, no authenticated EA command channel, and no live broker execution implementation yet.
 - The analysis API currently fails closed with NO TRADE while calendar data is unavailable.
 - Do not describe the application as connected to MT5 or capable of live automated execution until the above phases are implemented and verified.
+## HFM Trading Department confirmation received
+
+The user supplied written confirmation from HFM Trading Department that:
+- Personal Expert Advisor trading is permitted under the HFM Kenya Client Agreement when it avoids prohibited practices.
+- Custom EAs are supported on HFM MT5 Zero Spread accounts.
+- External HTTPS communication from an EA using native MT5 WebRequest is permitted after the app URL is whitelisted in MT5 Options.
+- Standard order/lot limits and server-load restrictions apply; HFM does not provide support for custom third-party code.
+- Demo-account testing is recommended before live use.
+
+This confirmation clears the previously identified broker-permission gate for the described user-approved EA workflow, subject to the conditions in HFM's email and account agreement.
+
+## Phase 1 read-only EA scaffold
+
+`FOREX_AI_ReadOnly_Connector.mq5` is an initial local MT5 diagnostic EA. It reports account/server metadata, balance, equity, margin, and open positions to the MT5 Experts log and chart. It has no order-send, modify, close, or WebRequest functionality. It is not yet connected to FOREX AI. Compile and test this read-only component on an HFM demo account before adding the authenticated HTTPS bridge.
