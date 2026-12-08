@@ -36,21 +36,37 @@ string EscapeJson(string value)
 
 string JsonString(string json, string key)
 {
-   string marker = "\"" + key + "\":";
+   string marker = "\"" + key + "\"";
    int p = StringFind(json, marker);
    if(p < 0) return "";
    p += StringLen(marker);
-   while(p < StringLen(json) && (StringGetCharacter(json,p)==' ' || StringGetCharacter(json,p)=='\"')) p++;
-   int start = p;
+   while(p < StringLen(json))
+   {
+      int ch = StringGetCharacter(json,p);
+      if(ch!=' ' && ch!='\t' && ch!='\r' && ch!='\n') break;
+      p++;
+   }
+   if(p >= StringLen(json) || StringGetCharacter(json,p)!=':') return "";
+   p++;
+   while(p < StringLen(json))
+   {
+      int ch = StringGetCharacter(json,p);
+      if(ch!=' ' && ch!='\t' && ch!='\r' && ch!='\n') break;
+      p++;
+   }
+   if(p >= StringLen(json) || StringGetCharacter(json,p)!='\"') return "";
+   p++;
+   string out = "";
    bool escaped = false;
    while(p < StringLen(json))
    {
-      int c = StringGetCharacter(json,p);
-      if(c=='\"' && !escaped) break;
-      if(c=='\\' && !escaped) escaped = true; else escaped = false;
+      int ch = StringGetCharacter(json,p);
+      if(ch=='\"' && !escaped) break;
+      if(ch=='\\' && !escaped) escaped = true;
+      else escaped = false;
+      out += StringSubstr(json,p,1);
       p++;
    }
-   string out = StringSubstr(json,start,p-start);
    StringReplace(out,"\\\"","\"");
    StringReplace(out,"\\\\","\\");
    return out;
