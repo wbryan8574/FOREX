@@ -11,7 +11,8 @@ export default function SignInPage() {
     setBusy(true);
     setError("");
     try {
-      const result = await authClient.signIn.social({ provider: "google", callbackURL: "/" });
+      const callbackURL = new URL("/", window.location.origin).toString();
+      const result = await authClient.signIn.social({ provider: "google", callbackURL });
       if (result?.error) throw new Error(result.error.message || "Google sign-in failed.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Google sign-in could not start.");
