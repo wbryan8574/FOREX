@@ -141,7 +141,18 @@ bool PairTerminal()
    string response;
    if(!HttpRequest("POST","/api/mt4/pair/complete",body,response)) return false;
    string token=JsonString(response,"terminalToken");
-   if(StringLen(token)<32) { Print("FOREX AI: pairing response did not contain a terminal token."); return false; }
+   if(StringLen(token)<32)
+   {
+      // Never print the full response because a successful response contains
+      // the terminal credential. Log only safe diagnostic fields.
+      string apiError=JsonString(response,"error");
+      string apiMessage=JsonString(response,"message");
+      Print("FOREX AI: pairing response has no terminalToken. HTTP=",g_lastHttpStatus,
+         " error=",StringSubstr(apiError,0,180),
+         " message=",StringSubstr(apiMessage,0,180),
+         " bodyPrefix=",StringSubstr(response,0,80));
+      return false;
+   }
    if(!SaveToken(token)) return false;
    Print("FOREX AI MT4 terminal paired. Token stored locally in MQL4/Files. Remove the PairingCode input after pairing.");
    return true;
