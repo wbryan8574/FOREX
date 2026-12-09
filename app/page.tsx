@@ -25,7 +25,7 @@ export default function Home() {
  const [twelveStatus,setTwelveStatus]=useState("Not tested"),[nvidiaStatus,setNvidiaStatus]=useState("Not tested");
  const [keysSaved,setKeysSaved]=useState(false),[keyBusy,setKeyBusy]=useState("");
  const [hfmAccount,setHfmAccount]=useState({balance:"",equity:"",freeMargin:"",marginLevel:"",currency:"USD"}),[hfmPositions,setHfmPositions]=useState("[]"),[hfmAnalysis,setHfmAnalysis]=useState(""),[hfmError,setHfmError]=useState(""),[hfmBusy,setHfmBusy]=useState(false);
- useEffect(()=>{fetch("/api/credentials",{cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load saved credentials");setKeysSaved(Boolean(d.saved?.twelveData||d.saved?.nvidia));setTwelveStatus(d.saved?.twelveData?"Saved securely":"Not saved");setNvidiaStatus(d.saved?.nvidia?"Saved securely":"Not saved");}).catch(()=>{setKeysSaved(false);});},[]);
+ useEffect(()=>{fetch("/api/credentials",{cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load saved credentials");setKeysSaved(Boolean(d.saved?.twelveData||d.saved?.nvidia));setTwelveStatus(d.saved?.twelveData?"Saved securely":"Not saved");setNvidiaStatus(d.saved?.nvidia?"Saved securely":"Not saved");if(d.saved?.twelveData)void testProvider("twelveData");if(d.saved?.nvidia)void testProvider("nvidia");}).catch(()=>{setKeysSaved(false);setAutoScanStatus("Could not load saved provider credentials. Check account sign-in and database connection.");});},[]);
  const providerHeaders=useMemo(()=>({}),[]);
  async function saveProviderKeys(){setKeyBusy("save");try{const response=await fetch("/api/credentials",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({twelveData:twelveKey,nvidia:nvidiaKey})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not save API keys.");setTwelveKey("");setNvidiaKey("");setKeysSaved(true);if(twelveKey.trim())setTwelveStatus("Saved securely");if(nvidiaKey.trim())setNvidiaStatus("Saved securely");}catch(e){setKeysSaved(false);alert(e instanceof Error?e.message:"Could not save API keys.");}finally{setKeyBusy("");}}
  async function testProvider(provider:"twelveData"|"nvidia"){const key=provider==="twelveData"?twelveKey:nvidiaKey;setKeyBusy(provider);provider==="twelveData"?setTwelveStatus("Testing…"):setNvidiaStatus("Testing…");try{const r=await fetch("/api/credentials/test",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({provider,key:key.trim()})});const d=await r.json();const status=d.ok?"Connected":(d.detail||"Connection failed");provider==="twelveData"?setTwelveStatus(status):setNvidiaStatus(status);}catch{provider==="twelveData"?setTwelveStatus("Could not reach test endpoint"):setNvidiaStatus("Could not reach test endpoint");}finally{setKeyBusy("");}}
@@ -43,8 +43,8 @@ export default function Home() {
  useEffect(()=>{fetch("/api/health",{cache:"no-store",headers:providerHeaders}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.detail||"Backend health check failed");setApiStatus("online");setApiMessage("Vercel server routes are reachable. Provider credentials are checked separately.");}).catch(e=>{setApiStatus("offline");setApiMessage(e instanceof Error?e.message:"Backend is unreachable.");});},[providerHeaders]);
  useEffect(()=>{refreshPairs();},[refreshPairs]);
  useEffect(()=>{
-  const ready=["Saved securely","Connected"];
-  if(!ready.includes(twelveStatus)||!ready.includes(nvidiaStatus)){setAutoScanStatus("Save and test both Twelve Data and NVIDIA keys to start automatic scanning.");return;}
+  const ready=["Connected"];
+  if(!ready.includes(twelveStatus)||!ready.includes(nvidiaStatus)){setAutoScanStatus("Verifying saved Twelve Data and NVIDIA connections before automatic scanning.");return;}
   let active=true,running=false;
   const scan=async()=>{
    if(running||!active)return;
