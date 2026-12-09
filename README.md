@@ -17,6 +17,7 @@ Add these in Project Settings → Environment Variables for Production, Preview 
 - `NVIDIA_BASE_URL` — `https://integrate.api.nvidia.com/v1` (already configured).
 - `LIGHTNING_MODEL` — `nvidia/nemotron-3.5-lightning-30b-a3b` (already configured).
 - `SUPER_MODEL` — `nvidia/nemotron-3.5-super-vl-120b-a12b` (already configured).
+- `TRADING_ECONOMICS_API_KEY` — required for the verified high-impact USD/EUR economic calendar. Create a key at https://developer.tradingeconomics.com/ and add it as a server-only Vercel Production environment variable. Never expose it with a `NEXT_PUBLIC_` prefix or put it in GitHub, browser storage, MT4 inputs, or chat.
 
 After adding or changing environment variables, redeploy the Vercel project. Never add secrets to GitHub, client-side variables, or chat messages.
 
@@ -34,7 +35,7 @@ Open **Settings → Provider API keys** to enter and test Twelve Data and NVIDIA
 
 The application is being developed around HFM with approval-based execution adapters. HFM has confirmed both MT5 and MT4 custom EA workflows and HTTPS WebRequest for the respective Zero Spread account/platform setups, subject to its stated conditions. MT4 is now the next integration track. No MetaApi dependency is used.
 
-- Maximum planned loss per new trade: 0.5% of current account equity. The analysis API clamps the requested risk percentage to 0.5%.
+- Maximum planned loss per new trade: 0.5% of current account equity. The analysis API and MT4 approval endpoint cap planned risk at 0.25% of current equity.
 - Every new position requires a fresh, explicit user approval.
 - After approval, the intended management authority is limited to pre-authorised stop-loss and take-profit rules. The agent must never widen a stop or otherwise increase the approved maximum loss.
 - Opening additional positions, changing the approved trade thesis, discretionary exits, or any action outside the pre-authorised protection rules requires another approval.
@@ -46,7 +47,7 @@ The application is being developed around HFM with approval-based execution adap
 
 The approval policy and dashboard are configured, but HFM order execution is **not implemented**. HFM has confirmed custom EAs and native HTTPS WebRequest for MT5 and MT4 Zero Spread accounts in the user's written correspondence, subject to its account agreement and platform restrictions. This confirms broker permission for the described EA workflow, not a ready-made API or a functioning bridge. Do not treat a dashboard approval as an executed order. The MT4 and MT5 diagnostic EAs remain read-only until their HTTPS bridge, approval protocol, demo execution tests and safety controls are implemented and verified.
 
-The AI analysis endpoint also fails closed while the verified economic-calendar feed is unavailable: it returns NO TRADE rather than generating an executable approval request from incomplete event-risk evidence. The current HFM account snapshot is manually entered, not synchronised from the broker. No HFM login credentials are collected or stored.
+The Trading Economics calendar adapter retrieves high-impact USD/EUR releases for the current day and the next three days. Analysis, approval and MT4 command polling fail closed if the key is missing, the provider request fails, or an event is inside the blackout window (30 minutes before/after; all day for events whose time is estimated). `GET /api/calendar` exposes configuration, verification and event-blackout status without exposing the key. Execution additionally requires `MT4_EXECUTION_ENABLED=true` and `MT4_DEMO_VALIDATED=true`; these gates must not be enabled until a real demo validation is completed. The AI analysis endpoint returns NO TRADE while the calendar is unavailable or a blackout is active. The current HFM account snapshot is manually entered, not synchronised from the broker. No HFM login credentials are collected or stored.
 
 ## Safety and data integrity
 “All pairs” means all FX symbols discoverable and supported by the configured provider account and subscription, not every pair traded globally. The app does not invent prices or calendar events. The analysis route currently hard-blocks trade recommendations with NO TRADE because a verified economic calendar feed is not yet connected. AI confidence is not a calibrated win probability. No automatic order execution is included.
