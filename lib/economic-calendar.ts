@@ -10,7 +10,9 @@ function eventTime(raw:string){const value=String(raw||"");return Date.parse(val
 function parseFeed(payload:any,now:number):FeedCache{
  const rows=Array.isArray(payload)?payload:payload?.events;
  if(!Array.isArray(rows))throw new Error("Calendar provider returned an unexpected response.");
- const rawClock=payload?.server_time??payload?.serverTime??payload?.now;\n const numericClock=typeof rawClock==="number"||/^\\d{10,13}$/.test(String(rawClock??""))?Number(rawClock):NaN;\n const serverTime=Number.isFinite(numericClock)?(numericClock<1_000_000_000_000?numericClock*1000:numericClock):Date.parse(String(rawClock||""));
+ const rawClock=payload?.server_time??payload?.serverTime??payload?.now;
+ const numericClock=typeof rawClock==="number"||/^\d{10,13}$/.test(String(rawClock??""))?Number(rawClock):NaN;
+ const serverTime=Number.isFinite(numericClock)?(numericClock<1_000_000_000_000?numericClock*1000:numericClock):Date.parse(String(rawClock||""));
  if(!Number.isFinite(serverTime)||Math.abs(now-serverTime)>5*60_000)throw new Error("Calendar provider clock is missing or stale.");
  const events:CalendarEvent[]=rows.map((e:any)=>{
   const currency=String(e.currency||e.country||"").toUpperCase();
