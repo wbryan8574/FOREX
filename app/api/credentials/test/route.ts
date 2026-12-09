@@ -46,10 +46,6 @@ async function twelveDataRequest(path: string, key: string, params: Record<strin
 }
 
 async function testTwelveData(key: string) {
-  const catalogue = await twelveDataRequest("/forex_pairs", key, { format: "JSON" });
-  const pairs = Array.isArray(catalogue?.data) ? catalogue.data : Array.isArray(catalogue) ? catalogue : [];
-  if (!pairs.length) throw new Error("Twelve Data returned no forex pairs in its catalogue.");
-
   const quote = await twelveDataRequest("/price", key, { symbol: "EUR/USD" });
   if (quote?.price === undefined || quote?.price === null) {
     throw new Error("Twelve Data catalogue works, but the EUR/USD live-price endpoint returned no price.");
@@ -66,7 +62,7 @@ async function testTwelveData(key: string) {
     throw new Error("Twelve Data catalogue and live quote work, but the EUR/USD OHLC candles endpoint returned incomplete data.");
   }
 
-  return { pairCount: pairs.length, quote: String(quote.price), candleCount: values.length };
+  return { quote: String(quote.price), candleCount: values.length };
 }
 
 async function testNvidiaModel(baseUrl: string, key: string, model: string) {
@@ -129,7 +125,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         ok: true,
         provider: "Twelve Data",
-        detail: "Connected. Forex catalogue: " + result.pairCount + " pairs. EUR/USD live price: " + result.quote + ". OHLC candles: " + result.candleCount + " returned."
+        detail: "Connected. EUR/USD live price: " + result.quote + ". OHLC candles: " + result.candleCount + " returned. Pair catalogue is checked separately."
       }, { headers: { "Cache-Control": "no-store" } });
     }
 
