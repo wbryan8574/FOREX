@@ -20,7 +20,7 @@ async function loadFeed():Promise<FeedCache>{
  if(feedRequest)return feedRequest;
  feedRequest=(async()=>{
   try{
-   const response=await fetch(FEED_URL,{cache:"no-store",headers:{"Accept":"application/json","User-Agent":"FOREX-AI-calendar-monitor/1.0"},signal:AbortSignal.timeout(10000)});
+   const response=await fetch(FEED_URL,{next:{revalidate:60},headers:{"Accept":"application/json","User-Agent":"FOREX-AI-calendar-monitor/1.0"},signal:AbortSignal.timeout(10000)});
    if(!response.ok)throw new Error("Public calendar feed returned HTTP "+response.status+".");
    const events=parseFeed(await response.json());
    const current={events,fetchedAt:new Date().toISOString(),fetchedAtMs:Date.now()};
