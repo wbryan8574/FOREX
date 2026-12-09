@@ -53,11 +53,13 @@ export default function Home() {
    for(const symbol of ["EUR/USD","XAU/USD"]){
     if(!active)break;
     try{
+     const qr=await fetch("/api/quote?symbol="+encodeURIComponent(symbol),{cache:"no-store"});
+     const qd=await qr.json();if(!qr.ok||!Number.isFinite(Number(qd.price))||Number(qd.price)<=0)throw new Error(qd.detail||"Live quote unavailable.");
      const cr=await fetch("/api/candles?symbol="+encodeURIComponent(symbol)+"&interval=1h&outputsize=250",{cache:"no-store"});
      const cd=await cr.json();if(!cr.ok)throw new Error(cd.detail||"Market candles unavailable.");
      const candles=(cd.values||[]).map((c:any)=>({datetime:c.datetime,open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)})).filter((c:any)=>[c.open,c.high,c.low,c.close].every(Number.isFinite));
      if(candles.length<210)throw new Error("At least 210 valid candles are required.");
-     const ar=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol,candles,timeframe:"1h",data_source:"Twelve Data",as_of:candles[0].datetime,risk_percent:0.25})});
+     const ar=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol,candles,quote:qd,timeframe:"1h",data_source:"Twelve Data",as_of:candles[0].datetime,risk_percent:0.25})});
      const ad=await ar.json();if(!ar.ok)throw new Error(ad.detail||"AI review failed.");
      results.push({symbol,...ad});
     }catch(e){results.push({symbol,error:e instanceof Error?e.message:"Scan failed"});}
