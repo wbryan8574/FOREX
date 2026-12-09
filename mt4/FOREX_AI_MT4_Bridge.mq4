@@ -9,6 +9,9 @@
 
 input string ApiBaseUrl = "https://forex-ai-w-bryan-8574-2.vercel.app";
 input string PairingCode = "";
+input string PrimarySymbol = "EURUSD";
+input string GoldSymbol = "XAUUSD";
+input bool MonitorGold = true;
 input bool EnableExecution = false;
 input bool AllowLiveAccountExecution = false;
 input double MaxRiskPercent = 0.5;
@@ -204,6 +207,39 @@ string PositionsJson()
    return json+"]";
 }
 
+
+string InstrumentQuoteJson(string requestedSymbol)
+{
+   string symbol=StringTrimLeft(StringTrimRight(requestedSymbol));
+   if(symbol=="") return "{}";
+   bool selected=SymbolSelect(symbol,true);
+   double bid=MarketInfo(symbol,MODE_BID);
+   double ask=MarketInfo(symbol,MODE_ASK);
+   int digits=(int)MarketInfo(symbol,MODE_DIGITS);
+   double point=MarketInfo(symbol,MODE_POINT);
+   datetime quoteTime=(datetime)MarketInfo(symbol,MODE_TIME);
+   bool available=(selected && bid>0 && ask>0 && quoteTime>0);
+   return "{"
+      +"\"symbol\":\""+EscapeJson(symbol)+"\","
+      +"\"available\":"+(available?"true":"false")+","
+      +"\"bid\":"+DoubleToString(bid,digits)+","
+      +"\"ask\":"+DoubleToString(ask,digits)+","
+      +"\"spreadPoints\":"+DoubleToString(MarketInfo(symbol,MODE_SPREAD),1)+","
+      +"\"digits\":"+IntegerToString(digits)+","
+      +"\"point\":"+DoubleToString(point,10)+","
+      +"\"quoteTime\":"+IntegerToString((int)quoteTime)+","
+      +"\"tradeAllowed\":"+(MarketInfo(symbol,MODE_TRADEALLOWED)>0?"true":"false")
+      +"}";
+}
+
+string InstrumentQuotesJson()
+{
+   string json="["+InstrumentQuoteJson(PrimarySymbol);
+   if(MonitorGold && StringCompare(PrimarySymbol,GoldSymbol,false)!=0)
+      json+=","+InstrumentQuoteJson(GoldSymbol);
+   return json+"]";
+}
+
 bool SendHeartbeat()
 {
    string symbol=Symbol();
@@ -224,7 +260,8 @@ bool SendHeartbeat()
       "\"spreadPoints\":"+DoubleToString(MarketInfo(symbol,MODE_SPREAD),1)+","+
       "\"digits\":"+IntegerToString(Digits)+","+
       "\"leverage\":"+IntegerToString(AccountLeverage())+","+
-      "\"positions\":"+PositionsJson()+"}";
+      "\"positions\":"+PositionsJson()+","+
+      "\"instruments\":"+InstrumentQuotesJson()+"}";
    string body="{\"account\":{\"accountNumber\":\""+IntegerToString(AccountNumber())+
       "\",\"serverName\":\""+EscapeJson(AccountServer())+
       "\",\"brokerCompany\":\""+EscapeJson(AccountCompany())+
